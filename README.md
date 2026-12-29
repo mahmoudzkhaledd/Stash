@@ -16,6 +16,24 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+## Supabase setup
+
+1. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_SUPABASE_URL`
+   and `EXPO_PUBLIC_SUPABASE_KEY` to the project's Supabase URL and
+   publishable key.
+2. Start a local Supabase stack and apply migrations:
+
+   ```bash
+   npx supabase start
+   npx supabase db reset
+   ```
+
+3. For a hosted project, apply the SQL in `supabase/migrations/` through
+   the Supabase SQL editor or the Supabase CLI.
+
+Only publishable/anon keys belong in Expo environment variables. Never
+place a Supabase secret or service-role key in the app or repository.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)

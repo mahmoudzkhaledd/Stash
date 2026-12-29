@@ -41,3 +41,15 @@ example
 # generated native folders
 /ios
 /android
+
+# build outputs
+*.apk
+*.aab
+
+# supabase cli temp
+supabase/.temp/
+
+# local agent tooling
+.agents/
+.opencode/
+skills-lock.json
