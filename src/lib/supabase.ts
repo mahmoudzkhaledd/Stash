@@ -1,15 +1,7 @@
 import { createClient, type SupportedStorage } from "@supabase/supabase-js";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
-
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_KEY;
-
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error(
-    "Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_KEY",
-  );
-}
+import { appConfigs } from "@/appConfigs";
 
 const nativeStorage: SupportedStorage = {
   getItem: async (key) => SecureStore.getItemAsync(key),
@@ -38,7 +30,7 @@ const webStorage: SupportedStorage = {
   },
 };
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
+export const supabase = createClient(appConfigs.supabaseUrl, appConfigs.supabaseKey, {
   auth: {
     storage: Platform.OS === "web" ? webStorage : nativeStorage,
     persistSession: true,

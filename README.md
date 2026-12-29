@@ -18,10 +18,7 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ## Supabase setup
 
-1. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_SUPABASE_URL`
-   and `EXPO_PUBLIC_SUPABASE_KEY` to the project's Supabase URL and
-   publishable key.
-2. Start a local Supabase stack and apply migrations:
+1. Start a local Supabase stack and apply migrations:
 
    ```bash
    npx supabase start
