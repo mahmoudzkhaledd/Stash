@@ -28,6 +28,7 @@ import {
   type WalletBalanceRecord,
   type WalletRecord,
 } from "@/features/wallets/wallet-repository";
+import { getWalletIcon } from "@/features/wallets/wallet-icons";
 
 const quickPercents = [25, 50, 75, 100] as const;
 
@@ -239,19 +240,6 @@ export default function WithdrawMoneyScreen() {
         automaticallyAdjustKeyboardInsets
         bounces={false}
       >
-        <View className="gap-1">
-          <AppText
-            variant="headline"
-            className="text-3xl text-stash-light-text dark:text-stash-dark-text"
-          >
-            Withdraw money
-          </AppText>
-          <AppText className="text-base text-stash-light-secondary dark:text-stash-dark-secondary">
-            Move funds out of a savings wallet without touching your other
-            currencies.
-          </AppText>
-        </View>
-
         {isLoadingWallets ? (
           <View className="mt-6 gap-4">
             <Skeleton className="h-28 w-full rounded-[24px]" />
@@ -321,9 +309,11 @@ export default function WithdrawMoneyScreen() {
                 label="Wallet"
                 placeholder="Choose a wallet"
                 value={selectedWalletId || null}
+                presentation="bottom-sheet"
                 options={wallets.map((wallet) => ({
                   value: wallet.id,
                   label: wallet.name,
+                  icon: getWalletIcon(wallet.icon),
                 }))}
                 onChange={handleWalletChange}
               />

@@ -67,9 +67,31 @@ export default function AppLayout() {
         }}
       />
       <Stack.Screen
+        name="analytics"
+        options={{
+          title: "Savings analytics",
+          headerBackTitle: "Back",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen
         name="history"
         options={{
           title: "Transaction history",
+          headerBackTitle: "Back",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen
+        name="archived-wallets"
+        options={{
+          title: "Archived wallets",
           headerBackTitle: "Back",
           headerShadowVisible: false,
           headerTintColor: colors.text,

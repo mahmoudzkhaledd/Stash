@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/providers/ToastProvider";
 import { useAppPalette } from "@/theme/use-app-palette";
 import { formatExactAmount } from "@/features/money/money-format";
+import { getWalletIcon } from "@/features/wallets/wallet-icons";
 import { transferBetweenWallets } from "@/features/money/money-repository";
 import {
   parseMinorAmount,
@@ -231,18 +232,6 @@ export default function TransferMoneyScreen() {
         automaticallyAdjustKeyboardInsets
         bounces={false}
       >
-        <View className="gap-1">
-          <AppText
-            variant="headline"
-            className="text-3xl text-stash-light-text dark:text-stash-dark-text"
-          >
-            Transfer money
-          </AppText>
-          <AppText className="text-base text-stash-light-secondary dark:text-stash-dark-secondary">
-            Move savings between your wallets in the same currency.
-          </AppText>
-        </View>
-
         {isLoadingWallets ? (
           <View className="mt-6 gap-4">
             <Skeleton className="h-28 w-full rounded-[24px]" />
@@ -323,9 +312,11 @@ export default function TransferMoneyScreen() {
                 label="Source wallet"
                 placeholder="Choose a wallet"
                 value={selectedFromId || null}
+                presentation="bottom-sheet"
                 options={wallets.map((wallet) => ({
                   value: wallet.id,
                   label: wallet.name,
+                  icon: getWalletIcon(wallet.icon),
                 }))}
                 onChange={handleFromChange}
               />
@@ -372,9 +363,11 @@ export default function TransferMoneyScreen() {
                 label="Destination wallet"
                 placeholder="Choose a wallet"
                 value={selectedToId || null}
+                presentation="bottom-sheet"
                 options={destinationOptions.map((wallet) => ({
                   value: wallet.id,
                   label: wallet.name,
+                  icon: getWalletIcon(wallet.icon),
                 }))}
                 onChange={handleToChange}
               />

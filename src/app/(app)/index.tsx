@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import {
   Alert,
@@ -12,8 +20,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import { BottomSheet, RNHostView } from "@expo/ui";
 import { SymbolView } from "expo-symbols";
-import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,10 +46,44 @@ import {
 } from "@/features/money/money-format";
 import { getDataVersion } from "@/features/sync/data-version";
 
+const HOME_ACTIONS = [
+  {
+    label: "Add money",
+    route: "/(app)/add-money",
+    icon: { ios: "plus", android: "add", web: "add" },
+    primary: true,
+  },
+  {
+    label: "Withdraw",
+    route: "/(app)/withdraw-money",
+    icon: { ios: "arrow.up.right", android: "north_east", web: "north_east" },
+    primary: false,
+  },
+  {
+    label: "Transfer",
+    route: "/(app)/transfer-money",
+    icon: {
+      ios: "arrow.left.arrow.right",
+      android: "swap_horiz",
+      web: "swap_horiz",
+    },
+    primary: false,
+  },
+  {
+    label: "Analytics",
+    route: "/(app)/analytics",
+    icon: { ios: "chart.bar.xaxis", android: "bar_chart", web: "bar_chart" },
+    primary: false,
+  },
+] as const;
+const TOTAL_SAVINGS_CURRENCY_STORAGE_KEY =
+  "stash.total-savings-currency.v1";
+
 export default function AppIndex() {
   const { session } = useSupabase();
   const { showToast } = useToast();
   const colors = useAppPalette();
+  const [isMenuPresented, setIsMenuPresented] = useState(false);
   const {
     convertMinorAmount,
     isInitializing: isRatesInitializing,
@@ -54,6 +96,9 @@ export default function AppIndex() {
     { currency: string; amountMinor: number }[]
   >([]);
   const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
+  const [isCurrencyPreferenceLoaded, setIsCurrencyPreferenceLoaded] =
+    useState(false);
+  const didChooseCurrencyRef = useRef(false);
   const [isLoadingWallets, setIsLoadingWallets] = useState(true);
   const lastLoadedVersionRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
@@ -66,6 +111,47 @@ export default function AppIndex() {
     selectedCurrency && isSupportedCurrency(selectedCurrency)
       ? selectedCurrency
       : "EGP";
+
+  useEffect(() => {
+    let isActive = true;
+    void AsyncStorage.getItem(TOTAL_SAVINGS_CURRENCY_STORAGE_KEY)
+      .then((storedCurrency) => {
+        if (
+          isActive &&
+          !didChooseCurrencyRef.current &&
+          storedCurrency &&
+          isSupportedCurrency(storedCurrency)
+        ) {
+          setSelectedCurrency(storedCurrency);
+        }
+      })
+      .catch(() => {
+        // Keep the current default if local storage is unavailable.
+      })
+      .finally(() => {
+        if (isActive) setIsCurrencyPreferenceLoaded(true);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isCurrencyPreferenceLoaded ||
+      !selectedCurrency ||
+      !isSupportedCurrency(selectedCurrency)
+    ) {
+      return;
+    }
+    void AsyncStorage.setItem(
+      TOTAL_SAVINGS_CURRENCY_STORAGE_KEY,
+      selectedCurrency,
+    ).catch(() => {
+      // Currency selection still works for this session if persistence fails.
+    });
+  }, [isCurrencyPreferenceLoaded, selectedCurrency]);
 
   const loadWallets = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -305,51 +391,19 @@ export default function AppIndex() {
             <View className="shrink-0 flex-row items-center gap-2">
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open exchange rates"
-                accessibilityState={{ busy: isRatesSyncing }}
-                onPress={() => router.push("/(app)/exchange-rates")}
+                accessibilityLabel="Open menu"
+                accessibilityState={{ expanded: isMenuPresented }}
+                onPress={() => setIsMenuPresented(true)}
                 className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.75 : 1,
-                })}
-              >
-                <Animated.View
-                  style={{ transform: [{ rotate: syncRotation }] }}
-                >
-                  <SymbolView
-                    name={{
-                      ios: "arrow.triangle.2.circlepath",
-                      android: "sync",
-                      web: "sync",
-                    }}
-                    tintColor={colors.secondaryText}
-                    size={20}
-                    style={{ width: 20, height: 20 }}
-                  />
-                </Animated.View>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Sign out"
-                accessibilityState={{
-                  disabled: isSigningOut,
-                  busy: isSigningOut,
-                }}
-                disabled={isSigningOut}
-                onPress={handleSignOutPress}
-                className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                style={({ pressed }) => ({
-                  opacity: isSigningOut ? 0.5 : pressed ? 0.75 : 1,
-                })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
               >
                 <SymbolView
                   name={{
-                    ios: "rectangle.portrait.and.arrow.right",
-                    android: "logout",
-                    web: "logout",
+                    ios: "line.3.horizontal",
+                    android: "menu",
+                    web: "menu",
                   }}
-                  tintColor={colors.secondaryText}
+                  tintColor={colors.text}
                   size={20}
                   style={{ width: 20, height: 20 }}
                 />
@@ -405,7 +459,10 @@ export default function AppIndex() {
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={`Show total savings in ${currency}`}
-                        onPress={() => setSelectedCurrency(currency)}
+                        onPress={() => {
+                          didChooseCurrencyRef.current = true;
+                          setSelectedCurrency(currency);
+                        }}
                         className={`h-10 flex-row items-center gap-1.5 rounded-full border px-4 ${
                           selected
                             ? "border-transparent bg-stash-light-primary dark:bg-stash-dark-primary"
@@ -449,43 +506,53 @@ export default function AppIndex() {
             )}
           </View>
 
-          <View className="mt-7 flex-row gap-3">
-            <View className="min-w-0 flex-1">
-              <AppButton
-                label="Add money"
-                symbol={{
-                  ios: "plus",
-                  android: "add",
-                  web: "add",
-                }}
-                onPress={() => router.push("/(app)/add-money")}
-              />
+          <View className="mt-7 overflow-hidden rounded-[22px] border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface">
+            <View className="flex-row flex-wrap">
+              {HOME_ACTIONS.map((action, index) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.label}
+                  onPress={() => router.push(action.route)}
+                  className={`min-h-[64px] w-1/2 flex-row items-center gap-3 px-3 py-3 ${
+                    index < 2
+                      ? "border-b border-stash-light-border dark:border-stash-dark-border"
+                      : ""
+                  } ${
+                    index % 2 === 0
+                      ? "border-r border-stash-light-border dark:border-stash-dark-border"
+                      : ""
+                  }`}
+                  style={({ pressed }) => ({
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <View
+                    className={`h-9 w-9 shrink-0 items-center justify-center rounded-[13px] ${
+                      action.primary
+                        ? "bg-stash-light-primary dark:bg-stash-dark-primary"
+                        : "bg-stash-light-subtle dark:bg-stash-dark-subtle"
+                    }`}
+                  >
+                    <SymbolView
+                      name={action.icon}
+                      tintColor={
+                        action.primary ? colors.textOnPrimary : colors.primary
+                      }
+                      size={19}
+                      style={{ width: 19, height: 19 }}
+                    />
+                  </View>
+                  <AppText
+                    variant="title"
+                    className="min-w-0 flex-1 text-sm text-stash-light-text dark:text-stash-dark-text"
+                    numberOfLines={1}
+                  >
+                    {action.label}
+                  </AppText>
+                </Pressable>
+              ))}
             </View>
-            <View className="min-w-0 flex-1">
-              <AppButton
-                label="Withdraw"
-                variant="outlined"
-                symbol={{
-                  ios: "arrow.up.right",
-                  android: "north_east",
-                  web: "north_east",
-                }}
-                onPress={() => router.push("/(app)/withdraw-money")}
-              />
-            </View>
-          </View>
-
-          <View className="mt-3">
-            <AppButton
-              label="Transfer between wallets"
-              variant="outlined"
-              symbol={{
-                ios: "arrow.left.arrow.right",
-                android: "swap_horiz",
-                web: "swap_horiz",
-              }}
-              onPress={() => router.push("/(app)/transfer-money")}
-            />
           </View>
 
           <View className="mt-8">
@@ -509,30 +576,6 @@ export default function AppIndex() {
                 ) : null}
               </View>
               <View className="shrink-0 flex-row items-center gap-2">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="View transaction history"
-                  onPress={() => router.push("/(app)/history")}
-                  className="h-11 flex-row items-center gap-1.5 rounded-full border border-stash-light-border bg-stash-light-surface px-3.5 dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                  style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-                >
-                  <SymbolView
-                    name={{
-                      ios: "clock.arrow.circlepath",
-                      android: "history",
-                      web: "history",
-                    }}
-                    tintColor={colors.text}
-                    size={18}
-                    style={{ width: 18, height: 18 }}
-                  />
-                  <AppText
-                    variant="title"
-                    className="text-sm text-stash-light-text dark:text-stash-dark-text"
-                  >
-                    History
-                  </AppText>
-                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Create wallet"
@@ -567,7 +610,7 @@ export default function AppIndex() {
               />
             ) : (
               <View className="gap-3">
-                {wallets.map((wallet) => {
+                  {wallets.map((wallet) => {
                   const walletTheme = getWalletColorTheme(wallet.color, {
                     background: colors.subtleFill,
                     foreground: colors.primary,
@@ -672,6 +715,184 @@ export default function AppIndex() {
           </View>
         </ScrollView>
       </SafeAreaView>
+      <BottomSheet
+        isPresented={isMenuPresented}
+        onDismiss={() => setIsMenuPresented(false)}
+        containerColor={colors.surface}
+        contentPadding={0}
+      >
+        <RNHostView matchContents={{ vertical: true, horizontal: false }}>
+          <View className="w-full px-5 pb-8 pt-3">
+            <View className="mb-5 flex-row items-center justify-between">
+              <View className="gap-1">
+                <AppText
+                  variant="headline"
+                  className="text-2xl text-stash-light-text dark:text-stash-dark-text"
+                >
+                  Menu
+                </AppText>
+                <AppText className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
+                  Manage your Stash account
+                </AppText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close menu"
+                onPress={() => setIsMenuPresented(false)}
+                className="h-11 w-11 items-center justify-center rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle"
+                style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+              >
+                <SymbolView
+                  name={{ ios: "xmark", android: "close", web: "close" }}
+                  tintColor={colors.text}
+                  size={17}
+                  style={{ width: 17, height: 17 }}
+                />
+              </Pressable>
+            </View>
+
+            <View className="gap-2">
+              <MenuAction
+                label="Transaction history"
+                description="Review your wallet activity"
+                icon={{
+                  ios: "clock.arrow.circlepath",
+                  android: "history",
+                  web: "history",
+                }}
+                color={colors.primary}
+                onPress={() => {
+                  setIsMenuPresented(false);
+                  router.push("/(app)/history");
+                }}
+              />
+              <MenuAction
+                label="Archived wallets"
+                description="Restore a wallet you’ve archived"
+                icon={{
+                  ios: "archivebox",
+                  android: "archive",
+                  web: "archive",
+                }}
+                color={colors.primary}
+                onPress={() => {
+                  setIsMenuPresented(false);
+                  router.push("/(app)/archived-wallets");
+                }}
+              />
+              <MenuAction
+                label="Exchange rates"
+                description={
+                  isRatesSyncing ? "Updating the latest rates…" : "Update currency conversion rates"
+                }
+                icon={{
+                  ios: "arrow.triangle.2.circlepath",
+                  android: "sync",
+                  web: "sync",
+                }}
+                color={colors.primary}
+                busy={isRatesSyncing}
+                rotation={syncRotation}
+                onPress={() => {
+                  setIsMenuPresented(false);
+                  router.push("/(app)/exchange-rates");
+                }}
+              />
+            </View>
+
+            <View className="mb-5 mt-5 h-px bg-stash-light-border dark:bg-stash-dark-border" />
+            <MenuAction
+              label={isSigningOut ? "Signing out…" : "Sign out"}
+              description="Sign out of your account"
+              icon={{
+                ios: "rectangle.portrait.and.arrow.right",
+                android: "logout",
+                web: "logout",
+              }}
+              color={colors.secondaryText}
+              disabled={isSigningOut}
+              onPress={() => {
+                setIsMenuPresented(false);
+                handleSignOutPress();
+              }}
+            />
+          </View>
+        </RNHostView>
+      </BottomSheet>
     </LinearGradient>
+  );
+}
+
+function MenuAction({
+  label,
+  description,
+  icon,
+  color,
+  onPress,
+  disabled = false,
+  busy = false,
+  rotation,
+}: {
+  label: string;
+  description: string;
+  icon: ComponentProps<typeof SymbolView>["name"];
+  color: string;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  rotation?: Animated.AnimatedInterpolation<string>;
+}) {
+  const symbol = (
+    <SymbolView
+      name={icon}
+      tintColor={color}
+      size={20}
+      style={{ width: 20, height: 20 }}
+    />
+  );
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy }}
+      disabled={disabled}
+      onPress={onPress}
+      className="min-h-[72px] flex-row items-center gap-3 rounded-[18px] border border-stash-light-border bg-stash-light-background px-3 py-3 dark:border-stash-dark-border dark:bg-stash-dark-background"
+      style={({ pressed }) => ({
+        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+      })}
+    >
+      <View className="h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-stash-light-subtle dark:bg-stash-dark-subtle">
+        {rotation ? (
+          <Animated.View style={{ transform: [{ rotate: rotation }] }}>
+            {symbol}
+          </Animated.View>
+        ) : (
+          symbol
+        )}
+      </View>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <AppText
+          variant="title"
+          className="text-[15px] text-stash-light-text dark:text-stash-dark-text"
+          numberOfLines={1}
+        >
+          {label}
+        </AppText>
+        <AppText
+          className="text-xs leading-4 text-stash-light-secondary dark:text-stash-dark-secondary"
+          numberOfLines={1}
+        >
+          {description}
+        </AppText>
+      </View>
+      <SymbolView
+        name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }}
+        tintColor={color}
+        size={16}
+        style={{ width: 16, height: 16 }}
+      />
+    </Pressable>
   );
 }

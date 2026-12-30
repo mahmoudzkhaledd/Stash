@@ -27,7 +27,7 @@ export async function getActiveWallets() {
     .from("wallets")
     .select("id,name,icon,color,target_amount,target_currency,display_currency,archived_at")
     .is("archived_at", null)
-    .order("created_at", { ascending: false });
+    .order("name", { ascending: true });
 
   if (error) throw error;
   return (data ?? []) as WalletRecord[];
@@ -100,6 +100,28 @@ export async function archiveWallet(walletId: string) {
   markDataChanged();
 }
 
+export async function getArchivedWallets() {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select(
+      "id,name,icon,color,target_amount,target_currency,display_currency,archived_at",
+    )
+    .not("archived_at", "is", null)
+    .order("name", { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []) as WalletRecord[];
+}
+
+export async function restoreWallet(walletId: string) {
+  const { error } = await supabase.rpc("restore_wallet", {
+    p_wallet_id: walletId,
+  });
+
+  if (error) throw error;
+  markDataChanged();
+}
+
 export type SavingsBalance = {
   currency: string;
   amount_minor: number;
@@ -144,7 +166,7 @@ export async function getActiveWalletsWithBalances(): Promise<
       "id,name,icon,color,target_amount,target_currency,display_currency,archived_at",
     )
     .is("archived_at", null)
-    .order("created_at", { ascending: false });
+    .order("name", { ascending: true });
 
   if (walletResult.error) throw walletResult.error;
   const activeWallets = (walletResult.data ?? []) as WalletRecord[];

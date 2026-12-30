@@ -53,7 +53,7 @@ export default function WalletDetailsScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isChangingCurrency, setIsChangingCurrency] = useState(false);
   const [currencyError, setCurrencyError] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
   const openDisplayCurrencyRef = useRef<(() => void) | null>(null);
 
   const conversion = useMemo(() => {
@@ -158,44 +158,44 @@ export default function WalletDetailsScreen() {
     }
   };
 
-  const performDeleteWallet = useCallback(async () => {
-    if (!wallet || isDeleting) return;
-    setIsDeleting(true);
+  const performArchiveWallet = useCallback(async () => {
+    if (!wallet || isArchiving) return;
+    setIsArchiving(true);
     try {
       await archiveWallet(wallet.id);
-      showToast("Wallet deleted", "success");
+      showToast("Wallet archived", "success");
       router.back();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : "Could not delete wallet",
+        error instanceof Error ? error.message : "Could not archive wallet",
         "error",
       );
     } finally {
-      setIsDeleting(false);
+      setIsArchiving(false);
     }
-  }, [wallet, isDeleting, showToast]);
+  }, [wallet, isArchiving, showToast]);
 
-  const handleDeletePress = useCallback(() => {
-    if (!wallet || isDeleting) return;
-    const message = `Are you sure you want to delete "${wallet.name}"? This cannot be undone.`;
+  const handleArchivePress = useCallback(() => {
+    if (!wallet || isArchiving) return;
+    const message = `Archive "${wallet.name}"? Its balances will be hidden until you restore it from Archived wallets.`;
     if (Platform.OS === "web") {
       if (
         typeof globalThis.confirm === "function" &&
         globalThis.confirm(message)
       ) {
-        void performDeleteWallet();
+        void performArchiveWallet();
       }
       return;
     }
-    Alert.alert("Delete wallet", message, [
+    Alert.alert("Archive wallet", message, [
       { text: "Cancel", style: "cancel" },
       {
-        text: "Delete",
+        text: "Archive",
         style: "destructive",
-        onPress: () => void performDeleteWallet(),
+        onPress: () => void performArchiveWallet(),
       },
     ]);
-  }, [wallet, isDeleting, performDeleteWallet]);
+  }, [wallet, isArchiving, performArchiveWallet]);
 
   if (isLoading) {
     return (
@@ -801,36 +801,40 @@ export default function WalletDetailsScreen() {
           <View className="mt-6 gap-2">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete wallet"
-              accessibilityState={{ disabled: isDeleting, busy: isDeleting }}
-              disabled={isDeleting}
-              onPress={handleDeletePress}
-              className="h-14 flex-row items-center justify-center gap-2 rounded-full border border-stash-light-danger bg-stash-light-surface dark:border-stash-dark-danger dark:bg-stash-dark-surface"
+              accessibilityLabel="Archive wallet"
+              accessibilityState={{ disabled: isArchiving, busy: isArchiving }}
+              disabled={isArchiving}
+              onPress={handleArchivePress}
+              className="h-14 flex-row items-center justify-center gap-2 rounded-full border border-stash-light-border bg-stash-light-background dark:border-stash-dark-border dark:bg-stash-dark-background"
               style={({ pressed }) => ({
-                opacity: isDeleting ? 0.5 : pressed ? 0.75 : 1,
+                opacity: isArchiving ? 0.5 : pressed ? 0.75 : 1,
               })}
             >
-              {isDeleting ? (
-                <ActivityIndicator color={colors.danger} />
+              {isArchiving ? (
+                <ActivityIndicator color={colors.primary} />
               ) : (
                 <>
                   <SymbolView
-                    name={{ ios: "trash", android: "delete", web: "delete" }}
-                    tintColor={colors.danger}
+                    name={{
+                      ios: "archivebox",
+                      android: "archive",
+                      web: "archive",
+                    }}
+                    tintColor={colors.primary}
                     size={20}
                     style={{ width: 20, height: 20 }}
                   />
                   <AppText
                     variant="title"
-                    className="text-base text-stash-light-danger dark:text-stash-dark-danger"
+                    className="text-base text-stash-light-text dark:text-stash-dark-text"
                   >
-                    Delete wallet
+                    Archive wallet
                   </AppText>
                 </>
               )}
             </Pressable>
             <AppText className="text-center text-xs text-stash-light-secondary dark:text-stash-dark-secondary">
-              Removes this wallet and its balances from your account.
+              Hides this wallet from Home. You can restore it later from Archived wallets.
             </AppText>
           </View>
         </View>

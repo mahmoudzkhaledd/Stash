@@ -26,6 +26,7 @@ import {
 } from "@/features/wallets/wallet-repository";
 import { addMoneyBatch } from "@/features/money/money-repository";
 import { formatExactAmount } from "@/features/money/money-format";
+import { getWalletIcon } from "@/features/wallets/wallet-icons";
 import {
   parseMinorAmount,
   validateMoneyBatch,
@@ -566,9 +567,11 @@ export default function AddMoneyScreen() {
                           label="Wallet"
                           placeholder="Choose a wallet"
                           value={allocation.walletId || null}
+                          presentation="bottom-sheet"
                           options={wallets.map((wallet) => ({
                             value: wallet.id,
                             label: wallet.name,
+                            icon: getWalletIcon(wallet.icon),
                             disabled: allocations.some(
                               (otherAllocation) =>
                                 otherAllocation.id !== allocation.id &&
