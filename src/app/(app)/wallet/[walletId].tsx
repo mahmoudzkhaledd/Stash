@@ -19,9 +19,11 @@ import {
 import { useAppPalette } from "@/theme/use-app-palette";
 import { getWalletColorTheme } from "@/theme/wallet-colors";
 import { useToast } from "@/providers/ToastProvider";
+import { useExchangeRates } from "@/providers/ExchangeRateProvider";
+import { SUPPORTED_CURRENCIES } from "@/features/currency/exchange-rates";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -33,43 +35,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const currencies = ["EGP", "USD", "EUR", "GBP", "AED", "SAR"];
-
-async function convertMinorAmount(
-  amountMinor: number,
-  from: string,
-  to: string,
-) {
-  if (from === to) return amountMinor;
-  const response = await fetch(
-    `https://api.frankfurter.dev/v2/rate/${from}/${to}`,
-  );
-  if (!response.ok) throw new Error("Exchange rate unavailable");
-  const data = (await response.json()) as { rate?: number };
-  if (!Number.isFinite(data.rate)) throw new Error("Invalid exchange rate");
-  return Math.round(amountMinor * data.rate!);
-}
-
-async function convertUnifiedBalance(
-  balances: WalletBalanceRecord[],
-  displayCurrency: string,
-) {
-  const converted = await Promise.all(
-    balances.map((balance) =>
-      convertMinorAmount(
-        balance.amount_minor,
-        balance.currency,
-        displayCurrency,
-      ),
-    ),
-  );
-  return converted.reduce((sum, amount) => sum + amount, 0);
-}
-
 export default function WalletDetailsScreen() {
   const { walletId } = useLocalSearchParams<{ walletId: string }>();
   const colors = useAppPalette();
   const { showToast } = useToast();
+  const {
+    convertMinorAmount,
+    isInitializing: isRatesInitializing,
+    isSyncing: isRatesSyncing,
+  } = useExchangeRates();
   const [wallet, setWallet] = useState<WalletRecord | null>(null);
   const [balances, setBalances] = useState<WalletBalanceRecord[]>([]);
   const [transactions, setTransactions] = useState<WalletTransactionRecord[]>(
@@ -77,47 +51,66 @@ export default function WalletDetailsScreen() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [unifiedMinor, setUnifiedMinor] = useState<number | null>(null);
-  const [conversionStatus, setConversionStatus] = useState<
-    "loading" | "ready" | "error"
-  >("loading");
-  const [targetBalanceMinor, setTargetBalanceMinor] = useState<number | null>(
-    null,
-  );
   const [isChangingCurrency, setIsChangingCurrency] = useState(false);
   const [currencyError, setCurrencyError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const openDisplayCurrencyRef = useRef<(() => void) | null>(null);
 
-  const loadUnifiedBalance = useCallback(
-    async (nextWallet: WalletRecord, nextBalances: WalletBalanceRecord[]) => {
-      const displayCurrency =
-        nextWallet.display_currency ?? nextWallet.target_currency ?? "EGP";
-      setConversionStatus("loading");
-      setUnifiedMinor(null);
-      setTargetBalanceMinor(null);
+  const conversion = useMemo(() => {
+    if (!wallet) {
+      return {
+        status: "loading" as const,
+        unifiedMinor: null as number | null,
+        targetBalanceMinor: null as number | null,
+      };
+    }
 
+    const displayCurrency =
+      wallet.display_currency || wallet.target_currency || "EGP";
+    const convertBalances = (toCurrency: string) =>
+      balances.reduce(
+        (sum, balance) =>
+          sum +
+          convertMinorAmount(
+            balance.amount_minor,
+            balance.currency,
+            toCurrency,
+          ),
+        0,
+      );
+
+    let unifiedMinor: number | null = null;
+    let targetBalanceMinor: number | null = null;
+
+    try {
+      unifiedMinor = convertBalances(displayCurrency);
+    } catch {
+      unifiedMinor = null;
+    }
+
+    if (wallet.target_amount && wallet.target_currency) {
       try {
-        const unified = await convertUnifiedBalance(
-          nextBalances,
-          displayCurrency,
-        );
-        setUnifiedMinor(unified);
-        setConversionStatus("ready");
-
-        if (nextWallet.target_amount && nextWallet.target_currency) {
-          const targetBalance = await convertUnifiedBalance(
-            nextBalances,
-            nextWallet.target_currency,
-          );
-          setTargetBalanceMinor(targetBalance);
-        }
+        targetBalanceMinor = convertBalances(wallet.target_currency);
       } catch {
-        setConversionStatus("error");
+        targetBalanceMinor = null;
       }
-    },
-    [],
-  );
+    }
+
+    const status =
+      unifiedMinor !== null
+        ? ("ready" as const)
+        : isRatesInitializing || isRatesSyncing
+          ? ("loading" as const)
+          : ("error" as const);
+
+    return { status, unifiedMinor, targetBalanceMinor };
+  }, [
+    wallet,
+    balances,
+    convertMinorAmount,
+    isRatesInitializing,
+    isRatesSyncing,
+  ]);
 
   const loadDetails = useCallback(async () => {
     if (!walletId) return;
@@ -127,13 +120,10 @@ export default function WalletDetailsScreen() {
       setWallet(details.wallet);
       setBalances(details.balances);
       setTransactions(details.transactions);
-      if (details.wallet) {
-        await loadUnifiedBalance(details.wallet, details.balances);
-      }
     } finally {
       setIsLoading(false);
     }
-  }, [walletId, loadUnifiedBalance]);
+  }, [walletId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -157,7 +147,6 @@ export default function WalletDetailsScreen() {
         displayCurrency,
       );
       setWallet(updated);
-      await loadUnifiedBalance(updated, balances);
     } catch (error) {
       setCurrencyError(
         error instanceof Error
@@ -245,6 +234,11 @@ export default function WalletDetailsScreen() {
     );
   }
 
+  const {
+    status: conversionStatus,
+    unifiedMinor,
+    targetBalanceMinor,
+  } = conversion;
   const totalTargetMinor = wallet.target_amount ?? 0;
   const targetCurrency = wallet.target_currency;
   const rawProgress =
@@ -383,8 +377,8 @@ export default function WalletDetailsScreen() {
 
         {conversionStatus === "error" ? (
           <AppText className="mt-2 text-sm text-stash-light-danger dark:text-stash-dark-danger">
-            Could not refresh converted balance. Original currency balances are
-            shown below.
+            Could not convert balance with cached exchange rates. Original
+            currency balances are shown below.
           </AppText>
         ) : null}
 
@@ -446,7 +440,7 @@ export default function WalletDetailsScreen() {
           placeholder="Choose display currency"
           hideTrigger
           value={wallet.display_currency}
-          options={currencies.map((currency) => ({
+          options={SUPPORTED_CURRENCIES.map((currency) => ({
             value: currency,
             label: currency,
           }))}

@@ -82,10 +82,12 @@ export async function updateWalletDisplayCurrency(
     .from("wallets")
     .update({ display_currency: displayCurrency })
     .eq("id", walletId)
+    .is("archived_at", null)
     .select("id,name,icon,color,target_amount,target_currency,display_currency,archived_at")
     .single();
 
   if (error) throw error;
+  markDataChanged();
   return data as WalletRecord;
 }
 
@@ -104,18 +106,16 @@ export type SavingsBalance = {
 };
 
 export async function getSavingsBalances() {
-  const { data, error } = await supabase
-    .from("wallet_balances")
-    .select("currency,amount_minor");
-
-  if (error) throw error;
-
+  const activeWallets = await getActiveWalletsWithBalances();
   const grouped = new Map<string, number>();
-  for (const balance of (data ?? []) as SavingsBalance[]) {
-    grouped.set(
-      balance.currency,
-      (grouped.get(balance.currency) ?? 0) + balance.amount_minor,
-    );
+
+  for (const wallet of activeWallets) {
+    for (const balance of wallet.balances) {
+      grouped.set(
+        balance.currency,
+        (grouped.get(balance.currency) ?? 0) + balance.amount_minor,
+      );
+    }
   }
 
   return Array.from(grouped.entries())
@@ -130,6 +130,53 @@ export type WalletBalanceRecord = {
   currency: string;
   amount_minor: number;
 };
+
+export type WalletWithBalances = WalletRecord & {
+  balances: WalletBalanceRecord[];
+};
+
+export async function getActiveWalletsWithBalances(): Promise<
+  WalletWithBalances[]
+> {
+  const walletResult = await supabase
+    .from("wallets")
+    .select(
+      "id,name,icon,color,target_amount,target_currency,display_currency,archived_at",
+    )
+    .is("archived_at", null)
+    .order("created_at", { ascending: false });
+
+  if (walletResult.error) throw walletResult.error;
+  const activeWallets = (walletResult.data ?? []) as WalletRecord[];
+  if (activeWallets.length === 0) return [];
+
+  const balanceResult = await supabase
+    .from("wallet_balances")
+    .select("wallet_id,currency,amount_minor")
+    .in(
+      "wallet_id",
+      activeWallets.map((wallet) => wallet.id),
+    );
+
+  if (balanceResult.error) throw balanceResult.error;
+
+  const balancesByWallet = new Map<string, WalletBalanceRecord[]>();
+  for (const row of (balanceResult.data ?? []) as (WalletBalanceRecord & {
+    wallet_id: string;
+  })[]) {
+    const walletBalances = balancesByWallet.get(row.wallet_id) ?? [];
+    walletBalances.push({
+      currency: row.currency,
+      amount_minor: row.amount_minor,
+    });
+    balancesByWallet.set(row.wallet_id, walletBalances);
+  }
+
+  return activeWallets.map((wallet) => ({
+    ...wallet,
+    balances: balancesByWallet.get(wallet.id) ?? [],
+  }));
+}
 
 export type WalletTransactionRecord = {
   id: string;
@@ -154,6 +201,23 @@ export type HistoryTransactionRecord = WalletTransactionRecord & {
 };
 
 export async function getTransactionHistory() {
+  const { data: walletData, error: walletError } = await supabase
+    .from("wallets")
+    .select("id,name,icon,color")
+    .is("archived_at", null);
+
+  if (walletError) throw walletError;
+
+  const activeWallets = (walletData ?? []) as {
+    id: string;
+    name: string;
+    icon: string;
+    color: string | null;
+  }[];
+  if (activeWallets.length === 0) return [];
+
+  const wallets = new Map(activeWallets.map((wallet) => [wallet.id, wallet]));
+  const activeWalletIds = activeWallets.map((wallet) => wallet.id);
   const pageSize = 500;
   const transactions: (WalletTransactionRecord & {
     wallet_id: string;
@@ -163,6 +227,7 @@ export async function getTransactionHistory() {
     const { data, error } = await supabase
       .from("transactions")
       .select("id,wallet_id,type,status,currency,amount_minor,note,created_at")
+      .in("wallet_id", activeWalletIds)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + pageSize - 1);
@@ -174,24 +239,6 @@ export async function getTransactionHistory() {
     transactions.push(...page);
     if (page.length < pageSize) break;
   }
-
-  const { data: walletData, error: walletError } = await supabase
-    .from("wallets")
-    .select("id,name,icon,color")
-    .is("archived_at", null);
-
-  if (walletError) throw walletError;
-
-  const wallets = new Map(
-    (
-      (walletData ?? []) as {
-        id: string;
-        name: string;
-        icon: string;
-        color: string | null;
-      }[]
-    ).map((wallet) => [wallet.id, wallet]),
-  );
 
   return transactions.flatMap((transaction) => {
     const wallet = wallets.get(transaction.wallet_id);
@@ -208,6 +255,16 @@ export async function getTransactionHistory() {
 }
 
 export async function getWalletBalances(walletId: string) {
+  const { data: wallet, error: walletError } = await supabase
+    .from("wallets")
+    .select("id")
+    .eq("id", walletId)
+    .is("archived_at", null)
+    .maybeSingle();
+
+  if (walletError) throw walletError;
+  if (!wallet) return [];
+
   const { data, error } = await supabase
     .from("wallet_balances")
     .select("currency,amount_minor")
@@ -230,13 +287,24 @@ export async function getWallet(walletId: string) {
 }
 
 export async function getWalletDetails(walletId: string) {
-  const [walletResult, balanceResult, transactionResult] = await Promise.all([
-    supabase
-      .from("wallets")
-      .select("id,name,icon,color,target_amount,target_currency,display_currency,archived_at")
-      .eq("id", walletId)
-      .is("archived_at", null)
-      .maybeSingle(),
+  const walletResult = await supabase
+    .from("wallets")
+    .select("id,name,icon,color,target_amount,target_currency,display_currency,archived_at")
+    .eq("id", walletId)
+    .is("archived_at", null)
+    .maybeSingle();
+
+  if (walletResult.error) throw walletResult.error;
+  const wallet = walletResult.data as WalletRecord | null;
+  if (!wallet) {
+    return {
+      wallet: null,
+      balances: [] as WalletBalanceRecord[],
+      transactions: [] as WalletTransactionRecord[],
+    };
+  }
+
+  const [balanceResult, transactionResult] = await Promise.all([
     supabase
       .from("wallet_balances")
       .select("currency,amount_minor")
@@ -251,12 +319,11 @@ export async function getWalletDetails(walletId: string) {
       .limit(50),
   ]);
 
-  if (walletResult.error) throw walletResult.error;
   if (balanceResult.error) throw balanceResult.error;
   if (transactionResult.error) throw transactionResult.error;
 
   return {
-    wallet: walletResult.data as WalletRecord | null,
+    wallet,
     balances: (balanceResult.data ?? []) as WalletBalanceRecord[],
     transactions: (transactionResult.data ??
       []) as WalletTransactionRecord[],

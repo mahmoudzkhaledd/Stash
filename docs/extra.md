@@ -77,13 +77,29 @@ This document lists features that are implemented in Stash but are not described
 - **Home summary**
   - Greets the user by display name (from registration metadata, falling back to email prefix).
   - Sign-out button with confirmation dialog (browser confirm on web).
-  - Total savings hero with horizontally scrollable currency pills for currencies with positive savings only.
-  - Each currency pill shows the currency code and a compact amount; selecting a pill switches the main total.
+  - Total savings hero converts all positive wallet balances into one selected currency using cached exchange rates.
+  - Horizontally scrollable currency pills cover all supported currencies; selecting a pill shows the combined total in that currency with a check indicator.
   - Empty-state guidance when there are no balances yet.
   - Quick actions for Add money, Withdraw, and Transfer between wallets.
   - Wallet count badge, History shortcut, and create-wallet shortcut.
-  - Wallet cards show icon, color, name, target summary or "No target", and chevron.
+  - Wallet cards show icon, color, name, converted total balance in the wallet's display currency, target summary or "No target", and chevron.
   - Pull-to-refresh, skeleton loading, and empty state.
+
+## Currency Conversion Caching
+
+- **Local exchange-rate cache**
+  - Fetches USD-based rates from Frankfurter for all supported currencies and derives every conversion pair locally (30 non-identity pairs).
+  - Persists the complete rate matrix and last successful sync timestamp in AsyncStorage.
+  - Automatically syncs on app launch when the cache is missing or older than 24 hours.
+  - All app currency conversions use cached rates instead of per-screen API requests; the last successful timestamp is only updated after a successful sync.
+- **Home sync control**
+  - Sync icon button beside Sign out opens the Exchange rates screen.
+  - The icon rotates while a sync is in progress.
+- **Exchange rates screen**
+  - Displays the last successful sync date/time, cache status, and a manual re-sync button.
+  - Lists all cached conversion rates grouped by base currency.
+- **Home wallet totals**
+  - Each wallet tile displays the wallet's total balance converted into its Display currency setting.
 
 ## Add Money
 

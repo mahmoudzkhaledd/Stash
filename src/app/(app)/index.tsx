@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import {
   Alert,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   RefreshControl,
@@ -19,10 +21,14 @@ import { supabase } from "@/lib/supabase";
 import { useToast } from "@/providers/ToastProvider";
 import { useSupabase } from "@/providers/SupabaseProvider";
 import { useAppPalette } from "@/theme/use-app-palette";
+import { useExchangeRates } from "@/providers/ExchangeRateProvider";
 import {
-  getActiveWallets,
-  getSavingsBalances,
-  type WalletRecord,
+  SUPPORTED_CURRENCIES,
+  isSupportedCurrency,
+} from "@/features/currency/exchange-rates";
+import {
+  getActiveWalletsWithBalances,
+  type WalletWithBalances,
 } from "@/features/wallets/wallet-repository";
 import { getWalletIcon } from "@/features/wallets/wallet-icons";
 import { getWalletColorTheme } from "@/theme/wallet-colors";
@@ -36,9 +42,14 @@ export default function AppIndex() {
   const { session } = useSupabase();
   const { showToast } = useToast();
   const colors = useAppPalette();
+  const {
+    convertMinorAmount,
+    isInitializing: isRatesInitializing,
+    isSyncing: isRatesSyncing,
+  } = useExchangeRates();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [wallets, setWallets] = useState<WalletRecord[]>([]);
+  const [wallets, setWallets] = useState<WalletWithBalances[]>([]);
   const [savingsBalances, setSavingsBalances] = useState<
     { currency: string; amountMinor: number }[]
   >([]);
@@ -46,34 +57,44 @@ export default function AppIndex() {
   const [isLoadingWallets, setIsLoadingWallets] = useState(true);
   const lastLoadedVersionRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
+  const [syncSpin] = useState(() => new Animated.Value(0));
   const displayName =
     session?.user.user_metadata?.display_name ||
     session?.user.email?.split("@")[0] ||
     "Saver";
-  const selectedBalance =
-    savingsBalances.find(
-      (balance) => balance.currency === selectedCurrency,
-    ) ?? savingsBalances[0];
+  const totalSavingsCurrency =
+    selectedCurrency && isSupportedCurrency(selectedCurrency)
+      ? selectedCurrency
+      : "EGP";
 
   const loadWallets = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     try {
-      const [activeWallets, balances] = await Promise.all([
-        getActiveWallets(),
-        getSavingsBalances(),
-      ]);
+      const activeWallets = await getActiveWalletsWithBalances();
       if (requestId !== requestIdRef.current) return;
+
+      const grouped = new Map<string, number>();
+      for (const wallet of activeWallets) {
+        for (const balance of wallet.balances) {
+          if (balance.amount_minor <= 0) continue;
+          grouped.set(
+            balance.currency,
+            (grouped.get(balance.currency) ?? 0) + balance.amount_minor,
+          );
+        }
+      }
+      const balances = Array.from(grouped.entries()).map(
+        ([currency, amountMinor]) => ({ currency, amountMinor }),
+      );
+
       setWallets(activeWallets);
       setSavingsBalances(balances);
       setSelectedCurrency((current) => {
-        if (balances.length === 0) return null;
-        if (
-          current &&
-          balances.some((balance) => balance.currency === current)
-        ) {
-          return current;
-        }
-        return balances[0].currency;
+        if (current) return current;
+        const firstCurrency = balances[0]?.currency;
+        return firstCurrency && isSupportedCurrency(firstCurrency)
+          ? firstCurrency
+          : "EGP";
       });
       lastLoadedVersionRef.current = getDataVersion();
     } catch {
@@ -109,6 +130,92 @@ export default function AppIndex() {
     await loadWallets();
     setIsRefreshing(false);
   }, [loadWallets]);
+
+  const totalSavings = useMemo<{
+    amountMinor: number | null;
+    hasError: boolean;
+  }>(() => {
+    if (savingsBalances.length === 0) {
+      return { amountMinor: 0, hasError: false };
+    }
+
+    try {
+      const amountMinor = savingsBalances.reduce(
+        (sum, balance) =>
+          sum +
+          convertMinorAmount(
+            balance.amountMinor,
+            balance.currency,
+            totalSavingsCurrency,
+          ),
+        0,
+      );
+      return { amountMinor, hasError: false };
+    } catch {
+      return { amountMinor: null, hasError: true };
+    }
+  }, [
+    savingsBalances,
+    totalSavingsCurrency,
+    convertMinorAmount,
+  ]);
+
+  const walletBalanceSummaries = useMemo(() => {
+    const summaries = new Map<
+      string,
+      { amountMinor: number; currency: string } | null
+    >();
+
+    for (const wallet of wallets) {
+      const displayCurrency =
+        wallet.display_currency || wallet.target_currency || "EGP";
+      try {
+        const amountMinor = wallet.balances.reduce(
+          (sum, balance) =>
+            sum +
+            convertMinorAmount(
+              balance.amount_minor,
+              balance.currency,
+              displayCurrency,
+            ),
+          0,
+        );
+        summaries.set(wallet.id, { amountMinor, currency: displayCurrency });
+      } catch {
+        summaries.set(wallet.id, null);
+      }
+    }
+
+    return summaries;
+  }, [wallets, convertMinorAmount]);
+
+  useEffect(() => {
+    if (!isRatesSyncing) {
+      syncSpin.stopAnimation();
+      syncSpin.setValue(0);
+      return;
+    }
+
+    const animation = Animated.loop(
+      Animated.timing(syncSpin, {
+        toValue: 1,
+        duration: 1000,
+        easing: Easing.linear,
+        useNativeDriver: Platform.OS !== "web",
+      }),
+    );
+    animation.start();
+
+    return () => {
+      animation.stop();
+      syncSpin.setValue(0);
+    };
+  }, [isRatesSyncing, syncSpin]);
+
+  const syncRotation = syncSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
+  });
 
   const performSignOut = useCallback(async () => {
     if (isSigningOut) return;
@@ -195,28 +302,59 @@ export default function AppIndex() {
               </AppText>
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sign out"
-              accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
-              disabled={isSigningOut}
-              onPress={handleSignOutPress}
-              className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-              style={({ pressed }) => ({
-                opacity: isSigningOut ? 0.5 : pressed ? 0.75 : 1,
-              })}
-            >
-              <SymbolView
-                name={{
-                  ios: "rectangle.portrait.and.arrow.right",
-                  android: "logout",
-                  web: "logout",
+            <View className="shrink-0 flex-row items-center gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open exchange rates"
+                accessibilityState={{ busy: isRatesSyncing }}
+                onPress={() => router.push("/(app)/exchange-rates")}
+                className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Animated.View
+                  style={{ transform: [{ rotate: syncRotation }] }}
+                >
+                  <SymbolView
+                    name={{
+                      ios: "arrow.triangle.2.circlepath",
+                      android: "sync",
+                      web: "sync",
+                    }}
+                    tintColor={colors.secondaryText}
+                    size={20}
+                    style={{ width: 20, height: 20 }}
+                  />
+                </Animated.View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sign out"
+                accessibilityState={{
+                  disabled: isSigningOut,
+                  busy: isSigningOut,
                 }}
-                tintColor={colors.secondaryText}
-                size={20}
-                style={{ width: 20, height: 20 }}
-              />
-            </Pressable>
+                disabled={isSigningOut}
+                onPress={handleSignOutPress}
+                className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
+                style={({ pressed }) => ({
+                  opacity: isSigningOut ? 0.5 : pressed ? 0.75 : 1,
+                })}
+              >
+                <SymbolView
+                  name={{
+                    ios: "rectangle.portrait.and.arrow.right",
+                    android: "logout",
+                    web: "logout",
+                  }}
+                  tintColor={colors.secondaryText}
+                  size={20}
+                  style={{ width: 20, height: 20 }}
+                />
+              </Pressable>
+            </View>
           </View>
 
           <View className="mt-7">
@@ -224,70 +362,86 @@ export default function AppIndex() {
               variant="caption"
               className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
             >
-              Total savings
+              Total savings in {totalSavingsCurrency}
             </AppText>
 
             <AppText
               variant="headline"
-              className="mt-1 text-[40px] leading-[46px] text-stash-light-text dark:text-stash-dark-text"
+              className="mt-1 text-[36px] leading-[42px] text-stash-light-text dark:text-stash-dark-text"
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.4}
             >
-              {formatCurrencyAmount(
-                selectedBalance?.amountMinor ?? 0,
-                selectedBalance?.currency,
-              )}
+              {totalSavings.hasError
+                ? "—"
+                : formatCurrencyAmount(
+                    totalSavings.amountMinor ?? 0,
+                    totalSavingsCurrency,
+                  )}
             </AppText>
 
             {savingsBalances.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerClassName="gap-2 pr-5 pt-4"
-              >
-                {savingsBalances.map((balance) => {
-                  const selected =
-                    (selectedCurrency ?? savingsBalances[0]?.currency) ===
-                    balance.currency;
-                  return (
-                    <Pressable
-                      key={balance.currency}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={`Show ${balance.currency} balance`}
-                      onPress={() => setSelectedCurrency(balance.currency)}
-                      className={`h-10 flex-row items-center gap-1.5 rounded-full border px-4 ${
-                        selected
-                          ? "border-transparent bg-stash-light-primary dark:bg-stash-dark-primary"
-                          : "border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                      }`}
-                    >
-                      <AppText
-                        variant="title"
-                        className={`text-xs ${
+              <>
+                <AppText className="mt-1.5 text-xs leading-4 text-stash-light-secondary dark:text-stash-dark-secondary">
+                  {totalSavings.hasError
+                    ? isRatesInitializing || isRatesSyncing
+                      ? "Loading cached exchange rates…"
+                      : "Sync exchange rates to convert your total."
+                    : savingsBalances.length > 1
+                      ? `Combined from ${savingsBalances.length} currencies using cached rates.`
+                      : `All balances converted to ${totalSavingsCurrency} using cached rates.`}
+                </AppText>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerClassName="gap-2 pr-5 pt-4"
+                >
+                  {SUPPORTED_CURRENCIES.map((currency) => {
+                    const selected = totalSavingsCurrency === currency;
+                    return (
+                      <Pressable
+                        key={currency}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`Show total savings in ${currency}`}
+                        onPress={() => setSelectedCurrency(currency)}
+                        className={`h-10 flex-row items-center gap-1.5 rounded-full border px-4 ${
                           selected
-                            ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
-                            : "text-stash-light-text dark:text-stash-dark-text"
+                            ? "border-transparent bg-stash-light-primary dark:bg-stash-dark-primary"
+                            : "border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
                         }`}
+                        style={({ pressed }) => ({
+                          opacity: pressed ? 0.8 : 1,
+                        })}
                       >
-                        {balance.currency}
-                      </AppText>
-                      <AppText
-                        variant="caption"
-                        className={`text-xs ${
-                          selected
-                            ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
-                            : "text-stash-light-secondary dark:text-stash-dark-secondary"
-                        }`}
-                        numberOfLines={1}
-                      >
-                        {formatCompactAmount(balance.amountMinor)}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+                        <AppText
+                          variant="title"
+                          className={`text-xs ${
+                            selected
+                              ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
+                              : "text-stash-light-text dark:text-stash-dark-text"
+                          }`}
+                        >
+                          {currency}
+                        </AppText>
+                        {selected ? (
+                          <SymbolView
+                            name={{
+                              ios: "checkmark",
+                              android: "check",
+                              web: "check",
+                            }}
+                            tintColor={colors.textOnPrimary}
+                            size={14}
+                            style={{ width: 14, height: 14 }}
+                          />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </>
             ) : (
               <AppText className="mt-3 text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
                 Add money to a wallet to start tracking your savings.
@@ -418,6 +572,7 @@ export default function AppIndex() {
                     background: colors.subtleFill,
                     foreground: colors.primary,
                   });
+                  const balanceSummary = walletBalanceSummaries.get(wallet.id);
                   return (
                     <Pressable
                       key={wallet.id}
@@ -452,6 +607,29 @@ export default function AppIndex() {
                         >
                           {wallet.name}
                         </AppText>
+                        {balanceSummary ? (
+                          <AppText
+                            variant="title"
+                            className="mt-0.5 text-sm text-stash-light-primary dark:text-stash-dark-primary"
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
+                          >
+                            {formatCurrencyAmount(
+                              balanceSummary.amountMinor,
+                              balanceSummary.currency,
+                            )}
+                          </AppText>
+                        ) : (
+                          <AppText
+                            className="mt-0.5 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+                            numberOfLines={1}
+                          >
+                            {isRatesInitializing || isRatesSyncing
+                              ? "Loading balance…"
+                              : "Balance unavailable"}
+                          </AppText>
+                        )}
                         <View className="mt-1 flex-row items-center gap-1.5">
                           {wallet.target_amount && wallet.target_currency ? (
                             <>

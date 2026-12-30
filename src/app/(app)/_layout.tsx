@@ -78,6 +78,17 @@ export default function AppLayout() {
         }}
       />
       <Stack.Screen
+        name="exchange-rates"
+        options={{
+          title: "Exchange rates",
+          headerBackTitle: "Back",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.gradientStart },
+          contentStyle: { backgroundColor: colors.gradientStart },
+        }}
+      />
+      <Stack.Screen
         name="wallet/[walletId]"
         options={{
           title: "Wallet",

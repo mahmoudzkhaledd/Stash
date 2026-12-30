@@ -18,6 +18,7 @@ import { SplashScreenController } from "@/components/splash/splash-screen-contro
 import { isEmailVerified } from "@/features/auth/auth-state";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { ToastProvider } from "@/providers/ToastProvider";
+import { ExchangeRateProvider } from "@/providers/ExchangeRateProvider";
 import { fontAssets } from "@/theme/fonts";
 import { useAppPalette } from "@/theme/use-app-palette";
 import "../global.css";
@@ -49,19 +50,21 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <SafeAreaProvider>
         <SupabaseProvider>
-          <ToastProvider>
-            <SplashScreenController
-              isAppReady={fontsLoaded || Boolean(fontError)}
-            />
-            <AuthGuard>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
+          <ExchangeRateProvider>
+            <ToastProvider>
+              <SplashScreenController
+                isAppReady={fontsLoaded || Boolean(fontError)}
               />
-            </AuthGuard>
-          </ToastProvider>
+              <AuthGuard>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                  }}
+                />
+              </AuthGuard>
+            </ToastProvider>
+          </ExchangeRateProvider>
         </SupabaseProvider>
       </SafeAreaProvider>
     </ThemeProvider>

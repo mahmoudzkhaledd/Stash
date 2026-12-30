@@ -86,6 +86,15 @@ export default function AddMoneyScreen() {
               ],
         );
       }
+
+      const activeWalletIds = new Set(nextWallets.map((wallet) => wallet.id));
+      setAllocations((current) =>
+        current.map((allocation) =>
+          allocation.walletId && !activeWalletIds.has(allocation.walletId)
+            ? { ...allocation, walletId: "" }
+            : allocation,
+        ),
+      );
     } catch (error) {
       setWalletsError(
         error instanceof Error ? error.message : "Could not load wallets",
