@@ -1,13 +1,41 @@
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Animated, View } from "react-native";
 
 type SkeletonProps = {
   className?: string;
 };
 
 export function Skeleton({ className = "" }: SkeletonProps) {
+  const [pulse] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse]);
+
   return (
-    <View
-      className={`animate-pulse rounded-[16px] bg-stash-light-subtle dark:bg-stash-dark-subtle ${className}`}
+    <Animated.View
+      className={`rounded-[16px] bg-stash-light-subtle dark:bg-stash-dark-subtle ${className}`}
+      style={{
+        opacity: pulse.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.55, 1],
+        }),
+      }}
     />
   );
 }

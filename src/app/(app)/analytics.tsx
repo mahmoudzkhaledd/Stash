@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import {
   Pressable,
   RefreshControl,
@@ -199,6 +199,17 @@ export default function AnalyticsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
+      <Stack.Screen
+        options={{
+          title: "Savings analytics",
+          headerShown: true,
+          headerBackTitle: "Back",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
       <SafeAreaView edges={[]} className="flex-1">
         <ScrollView
           showsVerticalScrollIndicator={false}
