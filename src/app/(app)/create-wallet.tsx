@@ -19,7 +19,7 @@ import { formatCurrencyAmount } from "@/features/money/money-format";
 import { parseMinorAmount } from "@/features/money/money-validation";
 import { getWalletIcon, walletIcons } from "@/features/wallets/wallet-icons";
 import { useToast } from "@/providers/ToastProvider";
-import { walletColors } from "@/theme/tokens";
+import { getWalletColorTheme, walletColorOptions } from "@/theme/wallet-colors";
 
 const currencies = ["EGP", "USD", "EUR", "GBP", "AED", "SAR"];
 
@@ -89,64 +89,82 @@ export default function CreateWalletScreen() {
   };
 
   const previewIcon = getWalletIcon(icon);
+  const previewTheme = getWalletColorTheme(walletColor, {
+    background: colors.subtleFill,
+    foreground: colors.primary,
+  });
   const targetPreviewMinor = hasTarget ? parseMinorAmount(targetAmount) : null;
 
   return (
     <KeyboardAvoidingView
       behavior="padding"
       keyboardVerticalOffset={Platform.OS === "ios" ? 44 : 0}
-      className="flex-1 bg-stash-light-background dark:bg-stash-dark-background"
+      className="flex-1 bg-stash-light-surface dark:bg-stash-dark-surface"
     >
       <ScrollView
-        contentContainerClassName="px-5 pb-32 pt-2"
+        contentContainerClassName="px-5 pb-32 pt-4"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         bounces={false}
       >
-        <View className="gap-1">
-          <AppText
-            variant="headline"
-            className="text-3xl text-stash-light-text dark:text-stash-dark-text"
-          >
-            New wallet
-          </AppText>
-          <AppText className="text-base text-stash-light-secondary dark:text-stash-dark-secondary">
-            Create a space for a savings goal.
-          </AppText>
-        </View>
-
-        <View className="mt-6 gap-5">
-          <View className="flex-row items-center gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-4 dark:border-stash-dark-border dark:bg-stash-dark-surface">
-            <View
-              className="h-14 w-14 items-center justify-center rounded-[18px]"
-              style={{ backgroundColor: walletColor ?? colors.subtleFill }}
-            >
-              <SymbolView
-                name={previewIcon}
-                tintColor={colors.primary}
-                size={26}
-                style={{ width: 26, height: 26 }}
-              />
+        <View className="gap-6">
+          <View className="gap-5">
+            <View className="flex-row items-center gap-3">
+              <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-stash-light-accent dark:bg-stash-dark-accent">
+                <SymbolView
+                  name={{
+                    ios: "wallet.pass",
+                    android: "account_balance_wallet",
+                    web: "account_balance_wallet",
+                  }}
+                  tintColor={colors.accentText}
+                  size={20}
+                  style={{ width: 20, height: 20 }}
+                />
+              </View>
+              <View className="min-w-0 flex-1">
+                <AppText
+                  variant="title"
+                  className="text-base text-stash-light-text dark:text-stash-dark-text"
+                >
+                  Wallet identity
+                </AppText>
+                <AppText className="mt-0.5 text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
+                  Name, icon, and color.
+                </AppText>
+              </View>
             </View>
-            <View className="flex-1">
-              <AppText
-                variant="caption"
-                className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
-              >
-                Preview
-              </AppText>
-              <AppText
-                variant="title"
-                className="mt-1 text-lg text-stash-light-text dark:text-stash-dark-text"
-                numberOfLines={1}
-              >
-                {name.trim() || "Your wallet"}
-              </AppText>
-            </View>
-          </View>
 
-          <View className="gap-5 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
+            <View className="flex-row items-center gap-4">
+              <View
+                className="h-14 w-14 items-center justify-center rounded-[18px]"
+                style={{ backgroundColor: previewTheme.background }}
+              >
+                <SymbolView
+                  name={previewIcon}
+                  tintColor={previewTheme.foreground}
+                  size={26}
+                  style={{ width: 26, height: 26 }}
+                />
+              </View>
+              <View className="min-w-0 flex-1">
+                <AppText
+                  variant="caption"
+                  className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
+                >
+                  Preview
+                </AppText>
+                <AppText
+                  variant="title"
+                  className="mt-1 text-lg text-stash-light-text dark:text-stash-dark-text"
+                  numberOfLines={1}
+                >
+                  {name.trim() || "Your wallet"}
+                </AppText>
+              </View>
+            </View>
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -156,7 +174,7 @@ export default function CreateWalletScreen() {
               }
               accessibilityState={{ expanded: suggestionsOpen }}
               onPress={() => setSuggestionsOpen((open) => !open)}
-              className="flex-row items-center justify-between rounded-[18px] bg-stash-light-background px-4 py-3 dark:bg-stash-dark-background"
+              className="flex-row items-center justify-between rounded-[18px] bg-stash-light-subtle px-4 py-3 dark:bg-stash-dark-subtle"
             >
               <View className="flex-1 flex-row items-center gap-3">
                 <View className="h-10 w-10 items-center justify-center rounded-full bg-stash-light-accent dark:bg-stash-dark-accent">
@@ -315,65 +333,38 @@ export default function CreateWalletScreen() {
                     />
                   </View>
                 </Pressable>
-                {walletColors.map((color) => (
-                  <Pressable
-                    key={color}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Use wallet color ${color}`}
-                    accessibilityState={{ selected: walletColor === color }}
-                    onPress={() => setWalletColor(color)}
-                    className={`h-12 w-12 items-center justify-center rounded-full border-2 ${
-                      walletColor === color
-                        ? "border-stash-light-primary dark:border-stash-dark-primary"
-                        : "border-transparent"
-                    }`}
-                  >
-                    <View
-                      className="h-9 w-9 rounded-full"
-                      style={{ backgroundColor: color }}
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
-            <View className="gap-3">
-              <View>
-                <AppText
-                  variant="caption"
-                  className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
-                >
-                  Display currency
-                </AppText>
-                <AppText className="mt-1 text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
-                  Used for the wallet&apos;s unified total.
-                </AppText>
-              </View>
-              <View className="flex-row flex-wrap gap-2">
-                {currencies.map((currency) => {
-                  const selected = displayCurrency === currency;
+                {walletColorOptions.map((option) => {
+                  const selected = walletColor === option.color;
                   return (
                     <Pressable
-                      key={currency}
+                      key={option.color}
                       accessibilityRole="button"
+                      accessibilityLabel={`Use wallet color ${option.color}`}
                       accessibilityState={{ selected }}
-                      onPress={() => setDisplayCurrency(currency)}
-                      className={`h-11 min-w-[64px] flex-1 items-center justify-center rounded-full border px-3 ${
+                      onPress={() => setWalletColor(option.color)}
+                      className={`h-12 w-12 items-center justify-center rounded-full border-2 ${
                         selected
-                          ? "border-transparent bg-stash-light-primary dark:bg-stash-dark-primary"
-                          : "border-stash-light-border bg-stash-light-background dark:border-stash-dark-border dark:bg-stash-dark-background"
+                          ? "border-stash-light-primary dark:border-stash-dark-primary"
+                          : "border-transparent"
                       }`}
                     >
-                      <AppText
-                        variant="caption"
-                        className={`text-sm ${
-                          selected
-                            ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
-                            : "text-stash-light-text dark:text-stash-dark-text"
-                        }`}
+                      <View
+                        className="h-9 w-9 items-center justify-center rounded-full"
+                        style={{ backgroundColor: option.color }}
                       >
-                        {currency}
-                      </AppText>
+                        {selected ? (
+                          <SymbolView
+                            name={{
+                              ios: "checkmark",
+                              android: "check",
+                              web: "check",
+                            }}
+                            tintColor={option.foreground}
+                            size={16}
+                            style={{ width: 16, height: 16 }}
+                          />
+                        ) : null}
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -381,7 +372,85 @@ export default function CreateWalletScreen() {
             </View>
           </View>
 
-          <View className="gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
+          <View className="h-px bg-stash-light-border dark:bg-stash-dark-border" />
+
+          <View className="gap-4">
+            <View className="flex-row items-center gap-3">
+              <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-stash-light-subtle dark:bg-stash-dark-subtle">
+                <SymbolView
+                  name={{
+                    ios: "arrow.left.arrow.right.circle",
+                    android: "currency_exchange",
+                    web: "currency_exchange",
+                  }}
+                  tintColor={colors.primary}
+                  size={20}
+                  style={{ width: 20, height: 20 }}
+                />
+              </View>
+              <View className="min-w-0 flex-1">
+                <AppText
+                  variant="title"
+                  className="text-base text-stash-light-text dark:text-stash-dark-text"
+                >
+                  Display currency
+                </AppText>
+                <AppText className="mt-0.5 text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
+                  Used for the wallet&apos;s unified total.
+                </AppText>
+              </View>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-2 pr-5"
+            >
+              {currencies.map((currency) => {
+                const selected = displayCurrency === currency;
+                return (
+                  <Pressable
+                    key={currency}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setDisplayCurrency(currency)}
+                    className={`h-11 flex-row items-center justify-center gap-1.5 rounded-full border px-4 ${
+                      selected
+                        ? "border-stash-light-primary bg-stash-light-primary dark:border-stash-dark-primary dark:bg-stash-dark-primary"
+                        : "border-stash-light-border bg-stash-light-background dark:border-stash-dark-border dark:bg-stash-dark-background"
+                    }`}
+                  >
+                    {selected ? (
+                      <SymbolView
+                        name={{
+                          ios: "checkmark",
+                          android: "check",
+                          web: "check",
+                        }}
+                        tintColor={colors.textOnPrimary}
+                        size={14}
+                        style={{ width: 14, height: 14 }}
+                      />
+                    ) : null}
+                    <AppText
+                      variant="title"
+                      className={`text-sm ${
+                        selected
+                          ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
+                          : "text-stash-light-text dark:text-stash-dark-text"
+                      }`}
+                    >
+                      {currency}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View className="h-px bg-stash-light-border dark:bg-stash-dark-border" />
+
+          <View className="gap-4">
             <View className="flex-row items-center gap-3">
               <View
                 className={`h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${
@@ -429,93 +498,96 @@ export default function CreateWalletScreen() {
             {hasTarget ? (
               <View className="gap-4 border-t border-stash-light-border pt-4 dark:border-stash-dark-border">
                 <AppTextInput
-                    label="Target amount"
-                    placeholder="10000"
-                    value={targetAmount}
-                    onChangeText={(value) => {
-                      setTargetAmount(value);
-                      if (errors.targetAmount) {
-                        setErrors((current) => ({
-                          ...current,
-                          targetAmount: undefined,
-                        }));
-                      }
-                    }}
-                    keyboardType="decimal-pad"
-                    error={errors.targetAmount}
-                    leadingSymbol={{
-                      ios: "dollarsign.circle",
-                      android: "savings",
-                      web: "savings",
-                    }}
-                  />
+                  label="Target amount"
+                  placeholder="10000"
+                  value={targetAmount}
+                  onChangeText={(value) => {
+                    setTargetAmount(value);
+                    if (errors.targetAmount) {
+                      setErrors((current) => ({
+                        ...current,
+                        targetAmount: undefined,
+                      }));
+                    }
+                  }}
+                  keyboardType="decimal-pad"
+                  error={errors.targetAmount}
+                  leadingSymbol={{
+                    ios: "dollarsign.circle",
+                    android: "savings",
+                    web: "savings",
+                  }}
+                />
 
-                  <View className="gap-2.5">
+                <View className="gap-2.5">
+                  <AppText
+                    variant="caption"
+                    className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
+                  >
+                    Target currency
+                  </AppText>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerClassName="gap-2 pr-5"
+                  >
+                    {currencies.map((currency) => {
+                      const selected = targetCurrency === currency;
+                      return (
+                        <Pressable
+                          key={currency}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          onPress={() => {
+                            setTargetCurrency(currency);
+                            if (errors.targetCurrency) {
+                              setErrors((current) => ({
+                                ...current,
+                                targetCurrency: undefined,
+                              }));
+                            }
+                          }}
+                          className={`h-11 flex-row items-center justify-center gap-1.5 rounded-full border px-4 ${
+                            selected
+                              ? "border-stash-light-primary bg-stash-light-primary dark:border-stash-dark-primary dark:bg-stash-dark-primary"
+                              : "border-stash-light-border bg-stash-light-background dark:border-stash-dark-border dark:bg-stash-dark-background"
+                          }`}
+                        >
+                          {selected ? (
+                            <SymbolView
+                              name={{
+                                ios: "checkmark",
+                                android: "check",
+                                web: "check",
+                              }}
+                              tintColor={colors.textOnPrimary}
+                              size={14}
+                              style={{ width: 14, height: 14 }}
+                            />
+                          ) : null}
+                          <AppText
+                            variant="title"
+                            className={`text-sm ${
+                              selected
+                                ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
+                                : "text-stash-light-text dark:text-stash-dark-text"
+                            }`}
+                          >
+                            {currency}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                  {errors.targetCurrency ? (
                     <AppText
                       variant="caption"
-                      className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
+                      className="text-xs text-stash-light-danger dark:text-stash-dark-danger"
                     >
-                      Target currency
+                      {errors.targetCurrency}
                     </AppText>
-                    <View className="flex-row flex-wrap gap-2">
-                      {currencies.map((currency) => {
-                        const selected = targetCurrency === currency;
-                        return (
-                          <Pressable
-                            key={currency}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            onPress={() => {
-                              setTargetCurrency(currency);
-                              if (errors.targetCurrency) {
-                                setErrors((current) => ({
-                                  ...current,
-                                  targetCurrency: undefined,
-                                }));
-                              }
-                            }}
-                            className={`h-12 flex-row items-center justify-center gap-1.5 rounded-[14px] border ${
-                              selected
-                                ? "border-stash-light-primary bg-stash-light-primary dark:border-stash-dark-primary dark:bg-stash-dark-primary"
-                                : "border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                            }`}
-                            style={{ width: "31.5%" }}
-                          >
-                            {selected ? (
-                              <SymbolView
-                                name={{
-                                  ios: "checkmark",
-                                  android: "check",
-                                  web: "check",
-                                }}
-                                tintColor={colors.textOnPrimary}
-                                size={14}
-                                style={{ width: 14, height: 14 }}
-                              />
-                            ) : null}
-                            <AppText
-                              variant="title"
-                              className={`text-sm ${
-                                selected
-                                  ? "text-stash-light-primaryText dark:text-stash-dark-primaryText"
-                                  : "text-stash-light-text dark:text-stash-dark-text"
-                              }`}
-                            >
-                              {currency}
-                            </AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    {errors.targetCurrency ? (
-                      <AppText
-                        variant="caption"
-                        className="text-xs text-stash-light-danger dark:text-stash-dark-danger"
-                      >
-                        {errors.targetCurrency}
-                      </AppText>
-                    ) : null}
-                  </View>
+                  ) : null}
+                </View>
 
                 {targetPreviewMinor && targetCurrency ? (
                   <View className="flex-row items-center gap-3 rounded-[16px] bg-stash-light-subtle px-4 py-3 dark:bg-stash-dark-subtle">
@@ -558,7 +630,7 @@ export default function CreateWalletScreen() {
                 ) : null}
               </View>
             ) : (
-              <View className="flex-row items-center gap-2.5 rounded-[16px] bg-stash-light-background px-3.5 py-3 dark:bg-stash-dark-background">
+              <View className="flex-row items-center gap-2.5 rounded-[16px] bg-stash-light-subtle px-3.5 py-3 dark:bg-stash-dark-subtle">
                 <SymbolView
                   name={{
                     ios: "info.circle",

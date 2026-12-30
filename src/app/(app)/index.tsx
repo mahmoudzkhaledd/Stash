@@ -25,6 +25,7 @@ import {
   type WalletRecord,
 } from "@/features/wallets/wallet-repository";
 import { getWalletIcon } from "@/features/wallets/wallet-icons";
+import { getWalletColorTheme } from "@/theme/wallet-colors";
 import {
   formatCompactAmount,
   formatCurrencyAmount,
@@ -194,70 +195,44 @@ export default function AppIndex() {
               </AppText>
             </View>
 
-            <View className="shrink-0 flex-row items-center gap-2">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Sign out"
-                accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
-                disabled={isSigningOut}
-                onPress={handleSignOutPress}
-                className="h-12 w-12 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                style={({ pressed }) => ({
-                  opacity: isSigningOut ? 0.5 : pressed ? 0.75 : 1,
-                })}
-              >
-                <SymbolView
-                  name={{
-                    ios: "rectangle.portrait.and.arrow.right",
-                    android: "logout",
-                    web: "logout",
-                  }}
-                  tintColor={colors.secondaryText}
-                  size={20}
-                  style={{ width: 20, height: 20 }}
-                />
-              </Pressable>
-              <View
-                accessibilityLabel={`Signed in as ${displayName}`}
-                className="h-12 w-12 items-center justify-center rounded-full bg-stash-light-accent dark:bg-stash-dark-accent"
-              >
-                <AppText
-                  variant="title"
-                  className="text-base text-stash-light-accentText dark:text-stash-dark-accentText"
-                >
-                  {displayName.trim().charAt(0).toUpperCase() || "S"}
-                </AppText>
-              </View>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
+              disabled={isSigningOut}
+              onPress={handleSignOutPress}
+              className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
+              style={({ pressed }) => ({
+                opacity: isSigningOut ? 0.5 : pressed ? 0.75 : 1,
+              })}
+            >
+              <SymbolView
+                name={{
+                  ios: "rectangle.portrait.and.arrow.right",
+                  android: "logout",
+                  web: "logout",
+                }}
+                tintColor={colors.secondaryText}
+                size={20}
+                style={{ width: 20, height: 20 }}
+              />
+            </Pressable>
           </View>
 
-          <View className="mt-6 rounded-[28px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
-            <View className="flex-row items-center justify-between gap-2">
-              <AppText
-                variant="caption"
-                className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
-              >
-                Total savings
-              </AppText>
-              {selectedBalance ? (
-                <View className="shrink-0 rounded-full bg-stash-light-subtle px-3 py-1 dark:bg-stash-dark-subtle">
-                  <AppText
-                    variant="caption"
-                    className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
-                  >
-                    {savingsBalances.length}{" "}
-                    {savingsBalances.length === 1 ? "currency" : "currencies"}
-                  </AppText>
-                </View>
-              ) : null}
-            </View>
+          <View className="mt-7">
+            <AppText
+              variant="caption"
+              className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+            >
+              Total savings
+            </AppText>
 
             <AppText
               variant="headline"
-              className="mt-2 text-[32px] leading-[38px] text-stash-light-text dark:text-stash-dark-text"
+              className="mt-1 text-[40px] leading-[46px] text-stash-light-text dark:text-stash-dark-text"
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.45}
+              minimumFontScale={0.4}
             >
               {formatCurrencyAmount(
                 selectedBalance?.amountMinor ?? 0,
@@ -285,7 +260,7 @@ export default function AppIndex() {
                       className={`h-10 flex-row items-center gap-1.5 rounded-full border px-4 ${
                         selected
                           ? "border-transparent bg-stash-light-primary dark:bg-stash-dark-primary"
-                          : "border-stash-light-border bg-stash-light-background dark:border-stash-dark-border dark:bg-stash-dark-background"
+                          : "border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
                       }`}
                     >
                       <AppText
@@ -320,7 +295,7 @@ export default function AppIndex() {
             )}
           </View>
 
-          <View className="mt-4 flex-row gap-3">
+          <View className="mt-7 flex-row gap-3">
             <View className="min-w-0 flex-1">
               <AppButton
                 label="Add money"
@@ -346,6 +321,19 @@ export default function AppIndex() {
             </View>
           </View>
 
+          <View className="mt-3">
+            <AppButton
+              label="Transfer between wallets"
+              variant="outlined"
+              symbol={{
+                ios: "arrow.left.arrow.right",
+                android: "swap_horiz",
+                web: "swap_horiz",
+              }}
+              onPress={() => router.push("/(app)/transfer-money")}
+            />
+          </View>
+
           <View className="mt-8">
             <View className="mb-4 flex-row items-center justify-between gap-3">
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
@@ -366,23 +354,49 @@ export default function AppIndex() {
                   </View>
                 ) : null}
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create wallet"
-                className="h-12 w-12 shrink-0 items-center justify-center rounded-full bg-stash-light-primary dark:bg-stash-dark-primary"
-                onPress={() => router.push("/(app)/create-wallet")}
-              >
-                <SymbolView
-                  name={{
-                    ios: "plus",
-                    android: "add",
-                    web: "add",
-                  }}
-                  tintColor={colors.textOnPrimary}
-                  size={24}
-                  style={{ width: 24, height: 24 }}
-                />
-              </Pressable>
+              <View className="shrink-0 flex-row items-center gap-2">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="View transaction history"
+                  onPress={() => router.push("/(app)/history")}
+                  className="h-11 flex-row items-center gap-1.5 rounded-full border border-stash-light-border bg-stash-light-surface px-3.5 dark:border-stash-dark-border dark:bg-stash-dark-surface"
+                  style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+                >
+                  <SymbolView
+                    name={{
+                      ios: "clock.arrow.circlepath",
+                      android: "history",
+                      web: "history",
+                    }}
+                    tintColor={colors.text}
+                    size={18}
+                    style={{ width: 18, height: 18 }}
+                  />
+                  <AppText
+                    variant="title"
+                    className="text-sm text-stash-light-text dark:text-stash-dark-text"
+                  >
+                    History
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Create wallet"
+                  className="h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stash-light-primary dark:bg-stash-dark-primary"
+                  onPress={() => router.push("/(app)/create-wallet")}
+                >
+                  <SymbolView
+                    name={{
+                      ios: "plus",
+                      android: "add",
+                      web: "add",
+                    }}
+                    tintColor={colors.textOnPrimary}
+                    size={22}
+                    style={{ width: 22, height: 22 }}
+                  />
+                </Pressable>
+              </View>
             </View>
 
             {isLoadingWallets ? (
@@ -399,76 +413,82 @@ export default function AppIndex() {
               />
             ) : (
               <View className="gap-3">
-                {wallets.map((wallet) => (
-                  <Pressable
-                    key={wallet.id}
-                    accessibilityRole="button"
-                    className="flex-row items-center gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-4 dark:border-stash-dark-border dark:bg-stash-dark-surface"
-                    style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(app)/wallet/[walletId]",
-                        params: { walletId: wallet.id },
-                      })
-                    }
-                  >
-                    <View
-                      className="h-12 w-12 shrink-0 items-center justify-center rounded-[16px]"
-                      style={{
-                        backgroundColor: wallet.color ?? colors.subtleFill,
-                      }}
+                {wallets.map((wallet) => {
+                  const walletTheme = getWalletColorTheme(wallet.color, {
+                    background: colors.subtleFill,
+                    foreground: colors.primary,
+                  });
+                  return (
+                    <Pressable
+                      key={wallet.id}
+                      accessibilityRole="button"
+                      className="flex-row items-center gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-4 dark:border-stash-dark-border dark:bg-stash-dark-surface"
+                      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/(app)/wallet/[walletId]",
+                          params: { walletId: wallet.id },
+                        })
+                      }
                     >
-                      <SymbolView
-                        name={getWalletIcon(wallet.icon)}
-                        tintColor={colors.primary}
-                        size={24}
-                        style={{ width: 24, height: 24 }}
-                      />
-                    </View>
-                    <View className="min-w-0 flex-1">
-                      <AppText
-                        variant="title"
-                        className="text-base text-stash-light-text dark:text-stash-dark-text"
-                        numberOfLines={1}
-                      >
-                        {wallet.name}
-                      </AppText>
-                      <View className="mt-1 flex-row items-center gap-1.5">
-                        {wallet.target_amount && wallet.target_currency ? (
-                          <>
-                            <View className="h-1.5 w-1.5 shrink-0 rounded-full bg-stash-light-primary dark:bg-stash-dark-primary" />
-                            <AppText
-                              className="min-w-0 flex-1 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.75}
-                            >
-                              Target{" "}
-                              {formatCompactAmount(wallet.target_amount)}{" "}
-                              {wallet.target_currency}
-                            </AppText>
-                          </>
-                        ) : (
-                          <AppText className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
-                            No target
-                          </AppText>
-                        )}
-                      </View>
-                    </View>
-                    <View className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle">
-                      <SymbolView
-                        name={{
-                          ios: "chevron.right",
-                          android: "chevron_right",
-                          web: "chevron_right",
+                      <View
+                        className="h-12 w-12 shrink-0 items-center justify-center rounded-[16px]"
+                        style={{
+                          backgroundColor: walletTheme.background,
                         }}
-                        tintColor={colors.secondaryText}
-                        size={18}
-                        style={{ width: 18, height: 18 }}
-                      />
-                    </View>
-                  </Pressable>
-                ))}
+                      >
+                        <SymbolView
+                          name={getWalletIcon(wallet.icon)}
+                          tintColor={walletTheme.foreground}
+                          size={24}
+                          style={{ width: 24, height: 24 }}
+                        />
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <AppText
+                          variant="title"
+                          className="text-base text-stash-light-text dark:text-stash-dark-text"
+                          numberOfLines={1}
+                        >
+                          {wallet.name}
+                        </AppText>
+                        <View className="mt-1 flex-row items-center gap-1.5">
+                          {wallet.target_amount && wallet.target_currency ? (
+                            <>
+                              <View className="h-1.5 w-1.5 shrink-0 rounded-full bg-stash-light-primary dark:bg-stash-dark-primary" />
+                              <AppText
+                                className="min-w-0 flex-1 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.75}
+                              >
+                                Target{" "}
+                                {formatCompactAmount(wallet.target_amount)}{" "}
+                                {wallet.target_currency}
+                              </AppText>
+                            </>
+                          ) : (
+                            <AppText className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary">
+                              No target
+                            </AppText>
+                          )}
+                        </View>
+                      </View>
+                      <View className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle">
+                        <SymbolView
+                          name={{
+                            ios: "chevron.right",
+                            android: "chevron_right",
+                            web: "chevron_right",
+                          }}
+                          tintColor={colors.secondaryText}
+                          size={18}
+                          style={{ width: 18, height: 18 }}
+                        />
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </View>

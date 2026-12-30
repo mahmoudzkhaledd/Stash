@@ -17,6 +17,7 @@ import {
   type WalletTransactionRecord,
 } from "@/features/wallets/wallet-repository";
 import { useAppPalette } from "@/theme/use-app-palette";
+import { getWalletColorTheme } from "@/theme/wallet-colors";
 import { useToast } from "@/providers/ToastProvider";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -187,11 +188,6 @@ export default function WalletDetailsScreen() {
 
   const handleDeletePress = useCallback(() => {
     if (!wallet || isDeleting) return;
-    const hasBalance = balances.some((balance) => balance.amount_minor > 0);
-    if (hasBalance) {
-      showToast("Withdraw all balances before deleting this wallet", "error");
-      return;
-    }
     const message = `Are you sure you want to delete "${wallet.name}"? This cannot be undone.`;
     if (Platform.OS === "web") {
       if (
@@ -210,18 +206,25 @@ export default function WalletDetailsScreen() {
         onPress: () => void performDeleteWallet(),
       },
     ]);
-  }, [wallet, isDeleting, balances, showToast, performDeleteWallet]);
+  }, [wallet, isDeleting, performDeleteWallet]);
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-stash-light-background px-5 pt-2 dark:bg-stash-dark-background">
-        <View className="gap-4">
-          <Skeleton className="h-56 w-full rounded-[28px]" />
+      <SafeAreaView className="flex-1 bg-stash-light-surface px-5 pt-4 dark:bg-stash-dark-surface">
+        <View className="gap-5">
+          <View className="flex-row items-center gap-3">
+            <Skeleton className="h-14 w-14 rounded-[18px]" />
+            <View className="flex-1 gap-2">
+              <Skeleton className="h-4 w-24 rounded-full" />
+              <Skeleton className="h-8 w-44 rounded-full" />
+            </View>
+          </View>
           <View className="flex-row gap-3">
             <Skeleton className="h-14 flex-1 rounded-full" />
             <Skeleton className="h-14 flex-1 rounded-full" />
           </View>
-          <Skeleton className="h-32 w-full rounded-[24px]" />
+          <Skeleton className="h-14 w-full rounded-full" />
+          <Skeleton className="h-28 w-full rounded-[24px]" />
           <Skeleton className="h-24 w-full rounded-[24px]" />
         </View>
       </SafeAreaView>
@@ -230,7 +233,7 @@ export default function WalletDetailsScreen() {
 
   if (!wallet) {
     return (
-      <SafeAreaView className="flex-1 bg-stash-light-background px-5 pt-6 dark:bg-stash-dark-background">
+      <SafeAreaView className="flex-1 bg-stash-light-surface px-5 pt-6 dark:bg-stash-dark-surface">
         <EmptyState
           variant="not-found"
           title="Wallet not found"
@@ -249,16 +252,49 @@ export default function WalletDetailsScreen() {
       ? (targetBalanceMinor / totalTargetMinor) * 100
       : 0;
   const targetProgress = Math.min(100, Math.max(0, rawProgress));
+  const walletTheme = getWalletColorTheme(wallet.color, {
+    background: colors.subtleFill,
+    foreground: colors.primary,
+  });
+  const displayBalances = balances.filter(
+    (balance) => balance.amount_minor > 0,
+  );
   return (
     <SafeAreaView
       edges={["bottom"]}
-      className="flex-1 bg-stash-light-background dark:bg-stash-dark-background"
+      className="flex-1 bg-stash-light-surface dark:bg-stash-dark-surface"
     >
-      <Stack.Screen options={{ title: wallet.name }} />
+      <Stack.Screen
+        options={{
+          title: wallet.name,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit wallet"
+              hitSlop={8}
+              onPress={() =>
+                router.push({
+                  pathname: "/(app)/edit-wallet",
+                  params: { walletId: wallet.id },
+                })
+              }
+              className="h-10 w-10 items-center justify-center rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle"
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+            >
+              <SymbolView
+                name={{ ios: "pencil", android: "edit", web: "edit" }}
+                tintColor={colors.text}
+                size={19}
+                style={{ width: 19, height: 19 }}
+              />
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
-        contentContainerClassName="px-5 pb-12 pt-2"
+        contentContainerClassName="px-5 pb-12 pt-4"
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -269,180 +305,167 @@ export default function WalletDetailsScreen() {
           />
         }
       >
-        <View className="gap-5 rounded-[28px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
-          <View className="flex-row items-center justify-between gap-3">
-            <View className="flex-1 flex-row items-center gap-3">
-              <View
-                className="h-14 w-14 items-center justify-center rounded-[18px]"
-                style={{ backgroundColor: wallet.color ?? colors.subtleFill }}
-              >
-                <SymbolView
-                  name={getWalletIcon(wallet.icon)}
-                  tintColor={colors.primary}
-                  size={26}
-                  style={{ width: 26, height: 26 }}
-                />
-              </View>
-              <View className="flex-1">
-                <AppText
-                  variant="headline"
-                  className="text-xl text-stash-light-text dark:text-stash-dark-text"
-                  numberOfLines={1}
-                >
-                  {wallet.name}
-                </AppText>
-                <AppText
-                  variant="caption"
-                  className="mt-1 text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
-                >
-                  Savings wallet
-                </AppText>
-              </View>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change display currency"
-              onPress={() => openDisplayCurrencyRef.current?.()}
-              className="h-11 flex-row items-center gap-2 rounded-full border border-stash-light-border bg-stash-light-background px-4 dark:border-stash-dark-border dark:bg-stash-dark-background"
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="min-w-0 flex-1 flex-row items-center gap-3">
+            <View
+              className="h-14 w-14 shrink-0 items-center justify-center rounded-[18px]"
+              style={{ backgroundColor: walletTheme.background }}
             >
+              <SymbolView
+                name={getWalletIcon(wallet.icon)}
+                tintColor={walletTheme.foreground}
+                size={26}
+                style={{ width: 26, height: 26 }}
+              />
+            </View>
+            <View className="min-w-0 flex-1">
               <AppText
                 variant="caption"
-                className="text-sm text-stash-light-text dark:text-stash-dark-text"
+                className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
               >
-                {wallet.display_currency}
+                Available balance
               </AppText>
-              <SymbolView
-                name={{
-                  ios: "chevron.down",
-                  android: "expand_more",
-                  web: "expand_more",
-                }}
-                tintColor={colors.secondaryText}
-                size={14}
-                style={{ width: 14, height: 14 }}
-              />
-            </Pressable>
+              {conversionStatus === "ready" ? (
+                <AppText
+                  variant="headline"
+                  className="mt-0.5 text-[30px] leading-[36px] text-stash-light-text dark:text-stash-dark-text"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
+                >
+                  {formatCurrencyAmount(
+                    unifiedMinor ?? 0,
+                    wallet.display_currency,
+                  )}
+                </AppText>
+              ) : conversionStatus === "loading" ? (
+                <AppText
+                  variant="headline"
+                  className="mt-0.5 text-[30px] leading-[36px] text-stash-light-secondary dark:text-stash-dark-secondary"
+                >
+                  ...
+                </AppText>
+              ) : (
+                <AppText
+                  variant="title"
+                  className="mt-0.5 text-2xl text-stash-light-primary dark:text-stash-dark-primary"
+                >
+                  Unavailable
+                </AppText>
+              )}
+            </View>
           </View>
 
-          <View className="gap-1">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change display currency"
+            onPress={() => openDisplayCurrencyRef.current?.()}
+            className="h-11 shrink-0 flex-row items-center gap-2 rounded-full border border-stash-light-border bg-stash-light-background px-4 dark:border-stash-dark-border dark:bg-stash-dark-background"
+          >
             <AppText
               variant="caption"
-              className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+              className="text-sm text-stash-light-text dark:text-stash-dark-text"
             >
-              Available Balance
+              {wallet.display_currency}
             </AppText>
-            {conversionStatus === "ready" ? (
-              <AppText
-                variant="headline"
-                className="text-[38px] leading-[44px] text-stash-light-text dark:text-stash-dark-text"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.45}
-              >
-                {formatCurrencyAmount(
-                  unifiedMinor ?? 0,
-                  wallet.display_currency,
-                )}
-              </AppText>
-            ) : conversionStatus === "loading" ? (
-              <AppText
-                variant="headline"
-                className="text-[38px] leading-[44px] text-stash-light-secondary dark:text-stash-dark-secondary"
-              >
-                ...
-              </AppText>
-            ) : (
-              <AppText
-                variant="title"
-                className="text-2xl text-stash-light-primary dark:text-stash-dark-primary"
-              >
-                Unavailable
-              </AppText>
-            )}
-            {conversionStatus === "error" ? (
-              <AppText className="mt-1 text-sm text-stash-light-danger dark:text-stash-dark-danger">
-                Could not refresh converted balance. Original currency balances
-                are shown below.
-              </AppText>
-            ) : null}
-          </View>
+            <SymbolView
+              name={{
+                ios: "chevron.down",
+                android: "expand_more",
+                web: "expand_more",
+              }}
+              tintColor={colors.secondaryText}
+              size={14}
+              style={{ width: 14, height: 14 }}
+            />
+          </Pressable>
+        </View>
 
-          {balances.length > 0 ? (
-            <View className="gap-3">
+        {conversionStatus === "error" ? (
+          <AppText className="mt-2 text-sm text-stash-light-danger dark:text-stash-dark-danger">
+            Could not refresh converted balance. Original currency balances are
+            shown below.
+          </AppText>
+        ) : null}
+
+        {displayBalances.length > 0 ? (
+          <View className="mt-6 gap-3">
+            <View className="flex-row items-center justify-between gap-3">
               <AppText
                 variant="title"
                 className="text-base text-stash-light-text dark:text-stash-dark-text"
               >
                 Your balances
               </AppText>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                alwaysBounceHorizontal
-                decelerationRate="fast"
-                contentContainerClassName="gap-3 pr-5"
+              <AppText
+                variant="caption"
+                className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
               >
-                {balances.map((balance) => (
-                  <View
-                    key={balance.currency}
-                    className="w-[160px] justify-between rounded-[20px] border border-stash-light-border bg-stash-light-background px-4 py-4 dark:border-stash-dark-border dark:bg-stash-dark-background"
-                  >
-                    <View className="flex-row items-center justify-between">
-                      <AppText
-                        variant="caption"
-                        className="text-xs text-stash-light-primary dark:text-stash-dark-primary"
-                      >
-                        {balance.currency}
-                      </AppText>
-                      <View
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{
-                          backgroundColor: wallet.color ?? colors.primary,
-                        }}
-                      />
-                    </View>
-                    <AppText
-                      variant="title"
-                      className="mt-3 text-[20px] leading-[26px] text-stash-light-text dark:text-stash-dark-text"
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.55}
-                    >
-                      {formatExactAmount(balance.amount_minor)}
-                    </AppText>
-                  </View>
-                ))}
-              </ScrollView>
+                Original currencies
+              </AppText>
             </View>
-          ) : null}
-
-          <AppDropdown
-            label="Display currency"
-            placeholder="Choose display currency"
-            hideTrigger
-            value={wallet.display_currency}
-            options={currencies.map((currency) => ({
-              value: currency,
-              label: currency,
-            }))}
-            onChange={(currency) => void changeDisplayCurrency(currency)}
-            triggerRef={openDisplayCurrencyRef}
-          />
-          {isChangingCurrency ? (
-            <AppText className="text-center text-xs text-stash-light-secondary dark:text-stash-dark-secondary">
-              Saving display currency…
-            </AppText>
-          ) : null}
-          {currencyError ? (
-            <AppText
-              variant="caption"
-              className="text-center text-xs text-stash-light-danger dark:text-stash-dark-danger"
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              alwaysBounceHorizontal
+              decelerationRate="fast"
+              contentContainerClassName="gap-2 pr-5"
             >
-              {currencyError}
-            </AppText>
-          ) : null}
-        </View>
+              {displayBalances.map((balance) => (
+                <View
+                  key={balance.currency}
+                  className="flex-row items-center gap-2 rounded-full bg-stash-light-subtle px-4 py-2.5 dark:bg-stash-dark-subtle"
+                >
+                  <View
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: wallet.color ?? colors.primary,
+                    }}
+                  />
+                  <AppText
+                    variant="title"
+                    className="text-xs text-stash-light-text dark:text-stash-dark-text"
+                  >
+                    {balance.currency}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
+                    numberOfLines={1}
+                  >
+                    {formatExactAmount(balance.amount_minor)}
+                  </AppText>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <AppDropdown
+          label="Display currency"
+          placeholder="Choose display currency"
+          hideTrigger
+          value={wallet.display_currency}
+          options={currencies.map((currency) => ({
+            value: currency,
+            label: currency,
+          }))}
+          onChange={(currency) => void changeDisplayCurrency(currency)}
+          triggerRef={openDisplayCurrencyRef}
+        />
+        {isChangingCurrency ? (
+          <AppText className="mt-2 text-center text-xs text-stash-light-secondary dark:text-stash-dark-secondary">
+            Saving display currency…
+          </AppText>
+        ) : null}
+        {currencyError ? (
+          <AppText
+            variant="caption"
+            className="mt-2 text-center text-xs text-stash-light-danger dark:text-stash-dark-danger"
+          >
+            {currencyError}
+          </AppText>
+        ) : null}
 
         <View className="mt-4 flex-row gap-3">
           <View className="flex-1">
@@ -480,86 +503,122 @@ export default function WalletDetailsScreen() {
           </View>
         </View>
 
-        {totalTargetMinor > 0 && targetCurrency ? (
-          <View className="mt-4 gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
-            <View className="flex-row items-center justify-between gap-3">
-              <View className="min-w-0 flex-1">
-                <AppText
-                  variant="caption"
-                  className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
-                >
-                  Savings target
-                </AppText>
-                <AppText
-                  variant="title"
-                  className="mt-1 text-lg text-stash-light-text dark:text-stash-dark-text"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.65}
-                >
-                  {formatExactAmount(totalTargetMinor)} {targetCurrency}
-                </AppText>
-              </View>
-              {targetBalanceMinor !== null ? (
-                <View className="rounded-full bg-stash-light-accent px-3 py-1.5 dark:bg-stash-dark-accent">
-                  <AppText
-                    variant="title"
-                    className="text-xs text-stash-light-accentText dark:text-stash-dark-accentText"
-                  >
-                    {Math.round(rawProgress)}%
-                  </AppText>
-                </View>
-              ) : null}
-            </View>
+        <View className="mt-3">
+          <AppButton
+            label="Transfer money"
+            variant="outlined"
+            symbol={{
+              ios: "arrow.left.arrow.right",
+              android: "swap_horiz",
+              web: "swap_horiz",
+            }}
+            onPress={() =>
+              router.push({
+                pathname: "/(app)/transfer-money",
+                params: { walletId: wallet.id },
+              })
+            }
+          />
+        </View>
 
-            {targetBalanceMinor !== null ? (
-              <>
-                <View className="h-2.5 overflow-hidden rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle">
-                  <View
-                    className="h-full rounded-full bg-stash-light-primary dark:bg-stash-dark-primary"
-                    style={{ width: `${targetProgress}%` }}
-                  />
-                </View>
-                <View className="flex-row items-center justify-between gap-3">
-                  <AppText
-                    className="min-w-0 flex-1 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.65}
-                  >
-                    Saved {formatExactAmount(targetBalanceMinor)}{" "}
-                    {targetCurrency}
-                  </AppText>
-                  {targetBalanceMinor >= totalTargetMinor ? (
+        {totalTargetMinor > 0 && targetCurrency ? (
+          <>
+            <View className="mt-6 h-px bg-stash-light-border dark:bg-stash-dark-border" />
+            <View className="mt-5 gap-4">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                  <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-stash-light-accent dark:bg-stash-dark-accent">
+                    <SymbolView
+                      name={{
+                        ios: "target",
+                        android: "track_changes",
+                        web: "track_changes",
+                      }}
+                      tintColor={colors.accentText}
+                      size={20}
+                      style={{ width: 20, height: 20 }}
+                    />
+                  </View>
+                  <View className="min-w-0 flex-1">
                     <AppText
-                      variant="caption"
-                      className="shrink-0 text-sm text-stash-light-primary dark:text-stash-dark-primary"
+                      variant="title"
+                      className="text-base text-stash-light-text dark:text-stash-dark-text"
                     >
-                      Goal reached
+                      Savings target
                     </AppText>
-                  ) : (
                     <AppText
-                      className="min-w-0 flex-1 text-right text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+                      className="mt-0.5 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.65}
                     >
-                      Remaining{" "}
-                      {formatExactAmount(totalTargetMinor - targetBalanceMinor)}{" "}
+                      {formatExactAmount(totalTargetMinor)} {targetCurrency}
+                    </AppText>
+                  </View>
+                </View>
+                {targetBalanceMinor !== null ? (
+                  <View className="rounded-full bg-stash-light-accent px-3 py-1.5 dark:bg-stash-dark-accent">
+                    <AppText
+                      variant="title"
+                      className="text-xs text-stash-light-accentText dark:text-stash-dark-accentText"
+                    >
+                      {Math.round(rawProgress)}%
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
+
+              {targetBalanceMinor !== null ? (
+                <>
+                  <View className="h-2.5 overflow-hidden rounded-full bg-stash-light-subtle dark:bg-stash-dark-subtle">
+                    <View
+                      className="h-full rounded-full bg-stash-light-primary dark:bg-stash-dark-primary"
+                      style={{ width: `${targetProgress}%` }}
+                    />
+                  </View>
+                  <View className="flex-row items-center justify-between gap-3">
+                    <AppText
+                      className="min-w-0 flex-1 text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.65}
+                    >
+                      Saved {formatExactAmount(targetBalanceMinor)}{" "}
                       {targetCurrency}
                     </AppText>
-                  )}
-                </View>
-              </>
-            ) : (
-              <AppText className="text-sm text-stash-light-danger dark:text-stash-dark-danger">
-                Could not refresh target progress
-              </AppText>
-            )}
-          </View>
+                    {targetBalanceMinor >= totalTargetMinor ? (
+                      <AppText
+                        variant="caption"
+                        className="shrink-0 text-sm text-stash-light-primary dark:text-stash-dark-primary"
+                      >
+                        Goal reached
+                      </AppText>
+                    ) : (
+                      <AppText
+                        className="min-w-0 flex-1 text-right text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.65}
+                      >
+                        Remaining{" "}
+                        {formatExactAmount(totalTargetMinor - targetBalanceMinor)}{" "}
+                        {targetCurrency}
+                      </AppText>
+                    )}
+                  </View>
+                </>
+              ) : (
+                <AppText className="text-sm text-stash-light-danger dark:text-stash-dark-danger">
+                  Could not refresh target progress
+                </AppText>
+              )}
+            </View>
+          </>
         ) : null}
 
-        <View className="mt-8 gap-3">
+        <View className="mt-6 h-px bg-stash-light-border dark:bg-stash-dark-border" />
+
+        <View className="mt-5 gap-3">
           <View className="flex-row items-center justify-between">
             <AppText
               variant="title"
@@ -585,10 +644,26 @@ export default function WalletDetailsScreen() {
               description="Deposits and withdrawals for this wallet will appear here."
             />
           ) : (
-            <View className="overflow-hidden rounded-[24px] border border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface">
+            <View>
               {transactions.map((transaction, index) => {
-                const isWithdrawal = transaction.type === "withdrawal";
+                const isOutgoing =
+                  transaction.type === "withdrawal" ||
+                  transaction.type === "transfer_out";
                 const isRejected = transaction.status === "rejected";
+                const canWithdraw =
+                  !isRejected &&
+                  !isOutgoing &&
+                  transaction.amount_minor > 0;
+                const transactionLabel =
+                  transaction.type === "deposit"
+                    ? "Deposit"
+                    : transaction.type === "withdrawal"
+                      ? "Withdrawal"
+                      : transaction.type === "transfer_out"
+                        ? "Transfer out"
+                        : transaction.type === "transfer_in"
+                          ? "Transfer in"
+                          : "Reversal";
                 const date = new Date(
                   transaction.created_at,
                 ).toLocaleDateString(undefined, {
@@ -598,18 +673,18 @@ export default function WalletDetailsScreen() {
                 });
                 return (
                   <View key={transaction.id}>
-                    <View className="flex-row items-center gap-3 p-4">
+                    <View className="flex-row items-start gap-3 py-4">
                       <View
-                        className="h-11 w-11 items-center justify-center rounded-full"
+                        className="h-11 w-11 shrink-0 items-center justify-center rounded-full"
                         style={{
-                          backgroundColor: isWithdrawal
+                          backgroundColor: isOutgoing
                             ? colors.subtleFill
                             : colors.accent,
                         }}
                       >
                         <SymbolView
                           name={
-                            isWithdrawal
+                            isOutgoing
                               ? {
                                   ios: "arrow.up.right",
                                   android: "north_east",
@@ -622,7 +697,7 @@ export default function WalletDetailsScreen() {
                                 }
                           }
                           tintColor={
-                            isWithdrawal ? colors.text : colors.accentText
+                            isOutgoing ? colors.text : colors.accentText
                           }
                           size={20}
                           style={{ width: 20, height: 20 }}
@@ -635,11 +710,7 @@ export default function WalletDetailsScreen() {
                             className="text-sm text-stash-light-text dark:text-stash-dark-text"
                             numberOfLines={1}
                           >
-                            {transaction.type === "deposit"
-                              ? "Deposit"
-                              : transaction.type === "withdrawal"
-                                ? "Withdrawal"
-                                : "Reversal"}
+                            {transactionLabel}
                           </AppText>
                           {isRejected ? (
                             <View className="rounded-full bg-stash-light-subtle px-2 py-0.5 dark:bg-stash-dark-subtle">
@@ -666,12 +737,51 @@ export default function WalletDetailsScreen() {
                             {transaction.note}
                           </AppText>
                         ) : null}
+                        {canWithdraw ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Withdraw ${transaction.currency} from ${wallet.name}`}
+                            onPress={() =>
+                              router.push({
+                                pathname: "/(app)/withdraw-money",
+                                params: {
+                                  walletId: wallet.id,
+                                  currency: transaction.currency,
+                                  amount: (
+                                    transaction.amount_minor / 100
+                                  ).toFixed(2),
+                                },
+                              })
+                            }
+                            className="mt-2.5 h-8 flex-row items-center gap-1.5 self-start rounded-full border border-stash-light-border bg-stash-light-surface px-3 dark:border-stash-dark-border dark:bg-stash-dark-surface"
+                            style={({ pressed }) => ({
+                              opacity: pressed ? 0.7 : 1,
+                            })}
+                          >
+                            <SymbolView
+                              name={{
+                                ios: "arrow.up.right",
+                                android: "north_east",
+                                web: "north_east",
+                              }}
+                              tintColor={colors.primary}
+                              size={13}
+                              style={{ width: 13, height: 13 }}
+                            />
+                            <AppText
+                              variant="title"
+                              className="text-[11px] text-stash-light-primary dark:text-stash-dark-primary"
+                            >
+                              Withdraw
+                            </AppText>
+                          </Pressable>
+                        ) : null}
                       </View>
-                      <View className="max-w-[42%] shrink-0">
+                      <View className="max-w-[40%] shrink-0 pt-0.5">
                         <AppText
                           variant="title"
                           className={`text-right text-sm ${
-                            isWithdrawal
+                            isOutgoing
                               ? "text-stash-light-text dark:text-stash-dark-text"
                               : "text-stash-light-primary dark:text-stash-dark-primary"
                           }`}
@@ -679,14 +789,14 @@ export default function WalletDetailsScreen() {
                           adjustsFontSizeToFit
                           minimumFontScale={0.6}
                         >
-                          {isWithdrawal ? "-" : "+"}
+                          {isOutgoing ? "-" : "+"}
                           {formatExactAmount(transaction.amount_minor)}{" "}
                           {transaction.currency}
                         </AppText>
                       </View>
                     </View>
                     {index < transactions.length - 1 ? (
-                      <View className="ml-[68px] h-px bg-stash-light-border dark:bg-stash-dark-border" />
+                      <View className="ml-14 h-px bg-stash-light-border dark:bg-stash-dark-border" />
                     ) : null}
                   </View>
                 );
@@ -726,9 +836,7 @@ export default function WalletDetailsScreen() {
               )}
             </Pressable>
             <AppText className="text-center text-xs text-stash-light-secondary dark:text-stash-dark-secondary">
-              {balances.some((balance) => balance.amount_minor > 0)
-                ? "Withdraw all balances before deleting this wallet."
-                : "Removes this wallet from your account."}
+              Removes this wallet and its balances from your account.
             </AppText>
           </View>
         </View>

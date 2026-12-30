@@ -1,5 +1,13 @@
-import { Stack, useSegments, router } from "expo-router";
+import {
+  Stack,
+  useSegments,
+  router,
+  ThemeProvider,
+  DarkTheme,
+  DefaultTheme,
+} from "expo-router";
 import { useFonts } from "expo-font";
+import { useColorScheme } from "nativewind";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
@@ -11,6 +19,7 @@ import { isEmailVerified } from "@/features/auth/auth-state";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { ToastProvider } from "@/providers/ToastProvider";
 import { fontAssets } from "@/theme/fonts";
+import { useAppPalette } from "@/theme/use-app-palette";
 import "../global.css";
 import { useEffect, type PropsWithChildren } from "react";
 
@@ -18,20 +27,44 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const colors = useAppPalette();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const baseNavigationTheme = isDark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...baseNavigationTheme,
+    dark: isDark,
+    colors: {
+      ...baseNavigationTheme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.danger,
+    },
+  };
 
   return (
-    <SafeAreaProvider>
-      <SupabaseProvider>
-        <ToastProvider>
-          <SplashScreenController
-            isAppReady={fontsLoaded || Boolean(fontError)}
-          />
-          <AuthGuard>
-            <Stack screenOptions={{ headerShown: false }} />
-          </AuthGuard>
-        </ToastProvider>
-      </SupabaseProvider>
-    </SafeAreaProvider>
+    <ThemeProvider value={navigationTheme}>
+      <SafeAreaProvider>
+        <SupabaseProvider>
+          <ToastProvider>
+            <SplashScreenController
+              isAppReady={fontsLoaded || Boolean(fontError)}
+            />
+            <AuthGuard>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+            </AuthGuard>
+          </ToastProvider>
+        </SupabaseProvider>
+      </SafeAreaProvider>
+    </ThemeProvider>
   );
 }
 

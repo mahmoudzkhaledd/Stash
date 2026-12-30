@@ -41,6 +41,32 @@ export async function addMoneyBatch(input: {
   return batchId;
 }
 
+export async function transferBetweenWallets(input: {
+  fromWalletId: string;
+  toWalletId: string;
+  currency: string;
+  amountMinor: number;
+  note?: string | null;
+}) {
+  const outTransactionId = randomUUID();
+  const inTransactionId = randomUUID();
+  const note = input.note?.trim() || null;
+
+  const { error } = await supabase.rpc("transfer_between_wallets", {
+    p_from_wallet_id: input.fromWalletId,
+    p_to_wallet_id: input.toWalletId,
+    p_currency: input.currency,
+    p_amount_minor: input.amountMinor,
+    p_out_transaction_id: outTransactionId,
+    p_in_transaction_id: inTransactionId,
+    p_note: note,
+  });
+
+  if (error) throw error;
+  markDataChanged();
+  return { outTransactionId, inTransactionId };
+}
+
 export async function withdrawMoney(input: {
   walletId: string;
   currency: string;

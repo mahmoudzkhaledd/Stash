@@ -4,15 +4,36 @@ import { useAppPalette } from "@/theme/use-app-palette";
 export default function AppLayout() {
   const colors = useAppPalette();
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+    <Stack
+      screenOptions={{
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      />
       <Stack.Screen
         name="create-wallet"
         options={{
           title: "Add wallet",
           headerShadowVisible: false,
           headerTintColor: colors.text,
-          headerStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen
+        name="edit-wallet"
+        options={{
+          title: "Edit wallet",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
       <Stack.Screen
@@ -22,6 +43,7 @@ export default function AppLayout() {
           headerShadowVisible: false,
           headerTintColor: colors.text,
           headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
       <Stack.Screen
@@ -31,6 +53,28 @@ export default function AppLayout() {
           headerShadowVisible: false,
           headerTintColor: colors.text,
           headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen
+        name="transfer-money"
+        options={{
+          title: "Transfer money",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen
+        name="history"
+        options={{
+          title: "Transaction history",
+          headerBackTitle: "Back",
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
       <Stack.Screen
@@ -40,7 +84,8 @@ export default function AppLayout() {
           headerBackTitle: "Back",
           headerShadowVisible: false,
           headerTintColor: colors.text,
-          headerStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
     </Stack>

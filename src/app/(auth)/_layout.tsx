@@ -21,7 +21,9 @@ export default function AuthLayout() {
         },
         headerTintColor: isDark ? palette.dark.text : palette.light.text,
         contentStyle: {
-          backgroundColor: isDark ? palette.dark.background : palette.light.background,
+          backgroundColor: isDark
+            ? palette.dark.background
+            : palette.light.background,
         },
       }}
     >

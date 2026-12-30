@@ -130,6 +130,81 @@ export type WithdrawalValidationResult =
       };
     };
 
+export type TransferValidationResult =
+  | {
+      success: true;
+      fromWalletId: string;
+      toWalletId: string;
+      currency: string;
+      amountMinor: number;
+      note: string | null;
+    }
+  | {
+      success: false;
+      errors: {
+        fromWallet?: string;
+        toWallet?: string;
+        currency?: string;
+        amount?: string;
+        note?: string;
+      };
+    };
+
+export function validateTransfer(input: {
+  fromWalletId: string | null;
+  toWalletId: string | null;
+  currency: string | null;
+  amount: string;
+  availableMinor: number | null;
+  note?: string;
+}): TransferValidationResult {
+  const errors: {
+    fromWallet?: string;
+    toWallet?: string;
+    currency?: string;
+    amount?: string;
+    note?: string;
+  } = {};
+
+  if (!input.fromWalletId) errors.fromWallet = "Choose a source wallet";
+  if (!input.toWalletId) {
+    errors.toWallet = "Choose a destination wallet";
+  } else if (input.fromWalletId === input.toWalletId) {
+    errors.toWallet = "Choose a different destination wallet";
+  }
+
+  if (!input.currency) errors.currency = "Choose a transaction currency";
+
+  const note = input.note?.trim() ?? "";
+  if (note.length > 500) {
+    errors.note = "Note must be 500 characters or fewer";
+  }
+
+  const amountMinor = parseMinorAmount(input.amount);
+  if (!amountMinor) {
+    errors.amount = "Enter a valid positive amount";
+  } else if (input.availableMinor === null) {
+    errors.amount = "Available balance is unavailable";
+  } else if (input.availableMinor <= 0) {
+    errors.amount = "No available balance in this currency";
+  } else if (amountMinor > input.availableMinor) {
+    errors.amount = "Amount exceeds available balance";
+  }
+
+  if (Object.keys(errors).length) {
+    return { success: false, errors } as const;
+  }
+
+  return {
+    success: true,
+    fromWalletId: input.fromWalletId!,
+    toWalletId: input.toWalletId!,
+    currency: input.currency!,
+    amountMinor: amountMinor!,
+    note: note || null,
+  } as const;
+}
+
 export function validateWithdrawal(input: {
   currency: string | null;
   amount: string;

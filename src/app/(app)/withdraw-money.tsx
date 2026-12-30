@@ -32,8 +32,20 @@ import {
 const quickPercents = [25, 50, 75, 100] as const;
 
 export default function WithdrawMoneyScreen() {
-  const { walletId } = useLocalSearchParams<{ walletId?: string }>();
+  const {
+    walletId,
+    currency: requestedCurrencyParam,
+    amount: requestedAmountParam,
+  } = useLocalSearchParams<{
+    walletId?: string;
+    currency?: string;
+    amount?: string;
+  }>();
   const initialWalletId = typeof walletId === "string" ? walletId : "";
+  const requestedCurrency =
+    typeof requestedCurrencyParam === "string" ? requestedCurrencyParam : "";
+  const requestedAmount =
+    typeof requestedAmountParam === "string" ? requestedAmountParam : "";
   const colors = useAppPalette();
   const { showToast } = useToast();
   const [wallets, setWallets] = useState<WalletRecord[]>([]);
@@ -54,38 +66,57 @@ export default function WithdrawMoneyScreen() {
   }>({});
   const balanceRequestRef = useRef(0);
   const selectedWalletIdRef = useRef(initialWalletId);
+  const didApplyPrefillRef = useRef(false);
 
-  const loadBalances = useCallback(async (nextWalletId: string) => {
-    const requestId = ++balanceRequestRef.current;
-    setBalances([]);
-    setBalancesError("");
-    setIsLoadingBalances(true);
-    try {
-      const nextBalances = await getWalletBalances(nextWalletId);
-      if (requestId !== balanceRequestRef.current) return;
-      setBalances(nextBalances);
-      setCurrency((current) =>
-        current &&
-        nextBalances.some(
-          (balance) =>
-            balance.currency === current && balance.amount_minor > 0,
-        )
-          ? current
-          : null,
-      );
-    } catch (error) {
-      if (requestId !== balanceRequestRef.current) return;
-      setBalancesError(
-        error instanceof Error
-          ? error.message
-          : "Could not load wallet balances",
-      );
-    } finally {
-      if (requestId === balanceRequestRef.current) {
-        setIsLoadingBalances(false);
+  const loadBalances = useCallback(
+    async (nextWalletId: string) => {
+      const requestId = ++balanceRequestRef.current;
+      setBalances([]);
+      setBalancesError("");
+      setIsLoadingBalances(true);
+      try {
+        const nextBalances = await getWalletBalances(nextWalletId);
+        if (requestId !== balanceRequestRef.current) return;
+        setBalances(nextBalances);
+        const shouldPrefill =
+          !didApplyPrefillRef.current &&
+          requestedCurrency.length > 0 &&
+          nextBalances.some(
+            (balance) =>
+              balance.currency === requestedCurrency &&
+              balance.amount_minor > 0,
+          );
+        didApplyPrefillRef.current = true;
+        setCurrency((current) => {
+          if (
+            current &&
+            nextBalances.some(
+              (balance) =>
+                balance.currency === current && balance.amount_minor > 0,
+            )
+          ) {
+            return current;
+          }
+          return shouldPrefill ? requestedCurrency : null;
+        });
+        if (shouldPrefill && requestedAmount) {
+          setAmount(requestedAmount);
+        }
+        } catch (error) {
+        if (requestId !== balanceRequestRef.current) return;
+        setBalancesError(
+          error instanceof Error
+            ? error.message
+            : "Could not load wallet balances",
+        );
+      } finally {
+        if (requestId === balanceRequestRef.current) {
+          setIsLoadingBalances(false);
+        }
       }
-    }
-  }, []);
+    },
+    [requestedAmount, requestedCurrency],
+  );
 
   const loadWallets = useCallback(async () => {
     setIsLoadingWallets(true);
@@ -385,7 +416,11 @@ export default function WithdrawMoneyScreen() {
                     </View>
                   </View>
 
-                  <View className="gap-2">
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerClassName="gap-3 pr-5"
+                  >
                     {withdrawableBalances.map((balance) => {
                       const selected = currency === balance.currency;
                       return (
@@ -399,13 +434,13 @@ export default function WithdrawMoneyScreen() {
                             setAmount("");
                             setErrors({});
                           }}
-                          className={`min-h-16 flex-row items-center justify-between rounded-[18px] border px-4 py-3 ${
+                          className={`w-[172px] gap-3 rounded-[20px] border p-4 ${
                             selected
                               ? "border-stash-light-primary bg-stash-light-subtle dark:border-stash-dark-primary dark:bg-stash-dark-subtle"
                               : "border-stash-light-border bg-stash-light-surface dark:border-stash-dark-border dark:bg-stash-dark-surface"
                           }`}
                         >
-                          <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                          <View className="flex-row items-center justify-between gap-2">
                             <View
                               className={`h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                                 selected
@@ -424,26 +459,7 @@ export default function WithdrawMoneyScreen() {
                                 {balance.currency}
                               </AppText>
                             </View>
-                            <View className="min-w-0 flex-1">
-                              <AppText
-                                variant="caption"
-                                className="text-sm text-stash-light-secondary dark:text-stash-dark-secondary"
-                              >
-                                Available balance
-                              </AppText>
-                              <AppText
-                                variant="title"
-                                className="mt-0.5 text-base text-stash-light-text dark:text-stash-dark-text"
-                                numberOfLines={1}
-                                adjustsFontSizeToFit
-                                minimumFontScale={0.6}
-                              >
-                                {formatExactAmount(balance.amount_minor)}
-                              </AppText>
-                            </View>
-                          </View>
-                          {selected ? (
-                            <View className="ml-2 shrink-0">
+                            {selected ? (
                               <SymbolView
                                 name={{
                                   ios: "checkmark.circle.fill",
@@ -451,15 +467,32 @@ export default function WithdrawMoneyScreen() {
                                   web: "check_circle",
                                 }}
                                 tintColor={colors.primary}
-                                size={24}
-                                style={{ width: 24, height: 24 }}
+                                size={22}
+                                style={{ width: 22, height: 22 }}
                               />
-                            </View>
-                          ) : null}
+                            ) : null}
+                          </View>
+                          <View>
+                            <AppText
+                              variant="caption"
+                              className="text-xs text-stash-light-secondary dark:text-stash-dark-secondary"
+                            >
+                              Available balance
+                            </AppText>
+                            <AppText
+                              variant="title"
+                              className="mt-0.5 text-base text-stash-light-text dark:text-stash-dark-text"
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.6}
+                            >
+                              {formatExactAmount(balance.amount_minor)}
+                            </AppText>
+                          </View>
                         </Pressable>
                       );
                     })}
-                  </View>
+                  </ScrollView>
 
                   {errors.currency ? (
                     <AppText

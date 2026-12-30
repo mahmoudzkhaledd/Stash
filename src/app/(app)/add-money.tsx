@@ -176,32 +176,20 @@ export default function AddMoneyScreen() {
       className="flex-1 bg-stash-light-surface dark:bg-stash-dark-surface"
     >
       <ScrollView
-        contentContainerClassName="px-5 pb-32 pt-2"
+        contentContainerClassName="px-5 pb-32 pt-4"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         bounces={false}
       >
-        <View className="gap-1">
-          <AppText
-            variant="headline"
-            className="text-3xl text-stash-light-text dark:text-stash-dark-text"
-          >
-            Add money
-          </AppText>
-          <AppText className="text-base text-stash-light-secondary dark:text-stash-dark-secondary">
-            Distribute a deposit across your savings wallets.
-          </AppText>
-        </View>
-
         {isLoadingWallets ? (
-          <View className="mt-6 gap-4">
+          <View className="mt-2 gap-4">
             <Skeleton className="h-40 w-full rounded-[24px]" />
             <Skeleton className="h-28 w-full rounded-[24px]" />
             <Skeleton className="h-52 w-full rounded-[24px]" />
           </View>
         ) : walletsError ? (
-          <View className="mt-6 gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
+          <View className="mt-2 gap-4 rounded-[24px] border border-stash-light-border bg-stash-light-surface p-5 dark:border-stash-dark-border dark:bg-stash-dark-surface">
             <View className="items-center gap-2">
               <AppText
                 variant="title"
@@ -220,7 +208,7 @@ export default function AddMoneyScreen() {
             />
           </View>
         ) : wallets.length === 0 ? (
-          <View className="mt-6">
+          <View className="mt-2">
             <EmptyState
               title="No wallets available"
               description="Create a wallet before allocating money."
@@ -231,7 +219,7 @@ export default function AddMoneyScreen() {
             />
           </View>
         ) : (
-          <View className="mt-6 gap-6">
+          <View className="mt-2 gap-6">
             <View className="gap-4">
               <View className="flex-row items-center gap-3">
                 <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-stash-light-accent dark:bg-stash-dark-accent">
